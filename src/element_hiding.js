@@ -185,10 +185,9 @@
         // Apply button ordering if exists
         const result = enabled.tweet_button_positions.match(/{([^}]+)}/g)?.map(match => match.replace(/[{}]/g, '')) ?? [];
         if (result.length > 0) {
-            // In xweb, trailing engagement buttons (e.g. bookmark + share) can be grouped inside wrapper divs;
-            // display: contents flattens them into the parent flex [role="group"] so CSS `order` reorders every button.
-            style += `${XWEB} [role="group"]:has(> [data-engagement-action]) > div:not([data-engagement-action]):has([data-engagement-action]),`
-                + `${XWEB} [role="group"]:has(> [data-engagement-action]) > div:not([data-engagement-action]) > div:not([data-engagement-action]):has([data-engagement-action]){display:contents!important;}`;
+            // In xweb, engagement buttons (e.g. bookmark / share on timeline tweets) can be nested inside arbitrary wrapper elements;
+            // display: contents flattens any wrapper between [role="group"] and [data-engagement-action] so CSS `order` applies to every button.
+            style += `${XWEB} [role="group"]:has([data-engagement-action]) :not([data-engagement-action]):not([usy-copy]):not([usy-download]):has([data-engagement-action]){display:contents!important;}`;
             for (let i = 0; i < result.length; ++i) {
                 for (const /** @type {string} */ s of CommonSelectors[result[i]] ?? []) {
                     style += `${s}{order:${i}!important}`;

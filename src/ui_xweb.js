@@ -79,6 +79,10 @@
         const createBarButton = (anchor, path, clickCallback, attribute, rightClickCallback) => {
             const clone = /** @type {HTMLElement} */ (anchor.cloneNode(true));
             clone.removeAttribute('data-engagement-action');
+            clone.removeAttribute('id');
+            clone.removeAttribute('data-slot');
+            clone.removeAttribute('aria-haspopup');
+            clone.removeAttribute('aria-expanded');
             clone.classList.add('usybuttonclickdiv', 'usy-xweb-btn');
             clone.setAttribute(attribute, '');
 
@@ -86,6 +90,10 @@
             if (innerBtn) {
                 innerBtn.setAttribute('usy', '');
                 innerBtn.disabled = false;
+                innerBtn.removeAttribute('id');
+                innerBtn.removeAttribute('data-slot');
+                innerBtn.removeAttribute('aria-haspopup');
+                innerBtn.removeAttribute('aria-expanded');
                 innerBtn.removeAttribute('aria-label');
                 innerBtn.removeAttribute('title');
             }

@@ -47,6 +47,7 @@
       ],
       "js": [
         "/common.js",
+        "/ui_xweb.js",
         "/twitter_improvements.js",
         "/element_hiding.js"
       ],

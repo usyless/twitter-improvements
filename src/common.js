@@ -42,7 +42,9 @@
         ],
         bookmark: [
             `${XWEB} [data-engagement-action="bookmark"]`, // new ui
+            `${XWEB} [data-engagement-action="bookmark"] > button`, // new ui (span.contents makes button the flex item)
             `${XWEB} [data-engagement-action="removeBookmark"]`, // new ui
+            `${XWEB} [data-engagement-action="removeBookmark"] > button`, // new ui
             '#react-root div:has(> button[data-testid="bookmark"])',
             '#react-root div:has(> button[data-testid="removeBookmark"])'
         ],
