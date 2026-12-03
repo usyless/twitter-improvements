@@ -6,6 +6,26 @@
     cursor: pointer;
 }
 
+.usy-xweb-btn:hover {
+    color: var(--x-btn-brand, #1d9bf0);
+}
+
+.usy-xweb-media-btn {
+    z-index: 20;
+}
+
+.usy-xweb-media-btn button:hover svg {
+    color: #1d9bf0;
+}
+
+.usy-xweb-media-btn button:hover::before {
+    opacity: 0.3;
+}
+
+.usy-xweb-video-btn {
+    z-index: 30;
+}
+
 .usyMarked, .usyMarked * {
     color: green;
     transition: 230ms;

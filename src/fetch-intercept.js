@@ -1,14 +1,74 @@
 (() =>  {
+    // XXX Temporary dev helper: visit https://x.com/i/xweb to force the new xweb UI on rweb accounts
+    const findRouter = () => {
+        const visited = new Set();
+        for (const el of [document.querySelector('main'), document.querySelector('article'), document]) {
+            if (!el) continue;
+            for (const key of Object.keys(el)) {
+                if (!/^__react(?:Fiber|Container)\$/.test(key)) continue;
+                let fiber = el[key];
+                while (fiber?.return) fiber = fiber.return;
+                const root = fiber?.stateNode?.current;
+                if (!root) continue;
+                const stack = [root];
+                while (stack.length) {
+                    const node = stack.pop();
+                    if (!node || visited.has(node)) continue;
+                    visited.add(node);
+                    for (const candidate of [node.memoizedProps?.router, node.memoizedProps?.value]) {
+                        if (typeof candidate?.navigate === 'function' &&
+                            typeof candidate?.subscribe === 'function' &&
+                            typeof candidate?.options?.context?.relayEnvironment?.getStore === 'function') {
+                            return candidate;
+                        }
+                    }
+                    if (node.sibling) stack.push(node.sibling);
+                    if (node.child) stack.push(node.child);
+                }
+            }
+        }
+        return null;
+    };
+
+    if (location.origin === 'https://x.com' && /^\/i\/xweb\/?$/.test(location.pathname)) {
+        location.replace('/i/oauth2/authorize');
+        return;
+    }
+
+    if (location.origin === 'https://x.com' &&
+        /^\/i\/oauth2\/authorize\/?$/.test(location.pathname) &&
+        !location.search && !location.hash) {
+        let attempts = 0;
+        const tryNavigate = () => {
+            const router = findRouter();
+            if (router) {
+                router.navigate({ to: '/home', replace: true }).catch((e) => {
+                    console.error('[TI xweb entry] Failed to navigate to /home:', e);
+                });
+            } else if (++attempts < 150) {
+                setTimeout(tryNavigate, 100);
+            }
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', tryNavigate, { once: true });
+        } else {
+            tryNavigate();
+        }
+    }
+
     /** @type {Map<string, string>} */
     const USER_CACHE = new Map();
 
     const getQualities = (variants) => {
-        if (variants) {
-            variants = variants.filter(v => v.content_type === 'video/mp4');
-            variants.sort((x, y) => (+y.bitrate) - (+x.bitrate));
-            return variants.map(v => v.url);
-        }
-    }
+        if (!Array.isArray(variants)) return undefined;
+        const mp4s = variants
+            .filter(v => v && (v.content_type === 'video/mp4' || v.contentType === 'video/mp4') && v.url)
+            .sort((x, y) => (+(y.bitrate ?? 0)) - (+(x.bitrate ?? 0)));
+        if (mp4s.length > 0) return mp4s.map(v => v.url);
+        const hls = variants.filter(v => v && v.url && (v.content_type === 'application/x-mpegURL' || v.url.includes('.m3u8')));
+        if (hls.length > 0) return hls.map(v => v.url);
+        return undefined;
+    };
 
     /** @param {InterceptedTweets} intercepted */
     const postNewData = (intercepted) => {
@@ -19,7 +79,7 @@
             cancelable: false,
             composed: false
         }));
-    }
+    };
 
     const originalSend = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.send = function (body) {
@@ -41,6 +101,28 @@
         return originalSend.call(this, body);
     };
 
+    // Intercept window.fetch for xweb (Relay GraphQL) and newer endpoints
+    if (typeof window.fetch === 'function') {
+        const originalFetch = window.fetch;
+        window.fetch = function (...args) {
+            const promise = originalFetch.apply(this, args);
+            promise.then((response) => {
+                try {
+                    if (response && response.ok && response.headers.get('Content-Type')?.includes('application/json')) {
+                        response.clone().json().then((json) => {
+                            try {
+                                postNewData(findTweets(json));
+                            } catch (e) {
+                                console.error("Error in intercepted fetch handling: ", e);
+                            }
+                        }).catch(() => {});
+                    }
+                } catch {}
+            }).catch(() => {});
+            return promise;
+        };
+    }
+
     /**
      * @param tweet
      * @returns {MediaTransfer | void}
@@ -59,26 +141,36 @@
             tweet = tweet.tweet ?? tweet;
             if (tweet) {
                 let id = tweet.rest_id;
-                tweet = tweet.legacy;
-                let user_id = tweet.user_id_str;
-                let retweet = tweet?.retweeted_status_result?.result;
+                let username = tweet.core?.user_results?.result?.core?.screen_name
+                    ?? tweet.core?.user_results?.result?.legacy?.screen_name;
+                const legacy = tweet.legacy;
+                let user_id = legacy?.user_id_str ?? tweet.core?.user_results?.result?.rest_id;
+                let retweet = legacy?.retweeted_status_result?.result ?? tweet.retweeted_status_result?.result;
                 if (retweet) {
                     retweet = retweet.tweet ?? retweet;
-                    id = retweet?.rest_id;
-                    user_id = retweet?.legacy?.user_id_str;
+                    id = retweet?.rest_id ?? id;
+                    user_id = retweet?.legacy?.user_id_str ?? retweet?.core?.user_results?.result?.rest_id ?? user_id;
+                    username = retweet?.core?.user_results?.result?.core?.screen_name
+                        ?? retweet?.core?.user_results?.result?.legacy?.screen_name
+                        ?? username;
                 }
                 if (!tweetMedia) {
-                    tweetMedia = retweet?.legacy?.extended_entities?.media ?? tweet?.extended_entities?.media;
+                    tweetMedia = retweet?.legacy?.extended_entities?.media
+                        ?? retweet?.media_entities2
+                        ?? retweet?.media_entities
+                        ?? legacy?.extended_entities?.media
+                        ?? tweet.media_entities2
+                        ?? tweet.media_entities;
                 }
 
-                return mediaFromTweet(id, tweetMedia, user_id);
+                return mediaFromTweet(id, tweetMedia, user_id, username);
             }
         }
     }
 
     const usernameReplaceRegex = /\/[^\/]+\/status/;
     function mediaFromTweet(id, media, user_id, user_name) {
-        if (id && media) {
+        if (id && Array.isArray(media) && media.length > 0) {
             const username = user_name ?? USER_CACHE.get(user_id);
             const usernameReplaceStr = `/${username}/status`;
             if (!username) console.warn("No username found for user_id: ", user_id, " Tweet id: ", id);
@@ -86,10 +178,23 @@
             /** @type {MediaItem[]} */
             const mediaInfo = [];
             for (let index = 1; index <= media.length; ++index) {
-                const {media_url_https, video_info, type, expanded_url} = media[index - 1];
+                const item = media[index - 1];
+                if (!item) continue;
+                const {media_url_https, video_info, type, expanded_url} = item;
+                const fallbackUrl = username
+                    ? `https://x.com/${username}/status/${id}/${type === 'photo' ? 'photo' : 'video'}/${index}`
+                    : `https://x.com/i/status/${id}/${type === 'photo' ? 'photo' : 'video'}/${index}`;
+                const baseExpanded = expanded_url || fallbackUrl;
                 /** @type {MediaItem} */
-                const info = {index, save_id: `${id}-${index}`, url: '', type: 'Image',
-                    tweetURL: (username) ? expanded_url.replace(usernameReplaceRegex, usernameReplaceStr).replace("{ID}", id) : expanded_url.replace("{ID}", id)};
+                const info = {
+                    index,
+                    save_id: `${id}-${index}`,
+                    url: '',
+                    type: 'Image',
+                    tweetURL: (username)
+                        ? baseExpanded.replace(usernameReplaceRegex, usernameReplaceStr).replace("{ID}", id)
+                        : baseExpanded.replace("{ID}", id)
+                };
                 switch (type) {
                     case 'photo': {
                         const lastDot = media_url_https?.lastIndexOf('.');
@@ -113,7 +218,7 @@
                 }
                 mediaInfo.push(info);
             }
-            return [id, mediaInfo];
+            if (mediaInfo.length > 0) return [id, mediaInfo];
         }
     }
 
@@ -167,14 +272,14 @@
                     USER_CACHE.set(obj.id_str, obj.screen_name);
                 }
 
-                if ((obj.__typename === 'Tweet' && obj.legacy?.extended_entities?.media)
-                    || (obj.__typename === 'TweetWithVisibilityResults' && obj.tweet?.legacy?.extended_entities?.media)
+                if ((obj.__typename === 'Tweet' && (obj.legacy?.extended_entities?.media || obj.media_entities2?.length || obj.media_entities?.length))
+                    || (obj.__typename === 'TweetWithVisibilityResults' && (obj.tweet?.legacy?.extended_entities?.media || obj.tweet?.media_entities2?.length || obj.tweet?.media_entities?.length))
                     || (parent !== 'legacy' && obj.extended_entities?.media)) {
                     result.mediaTweets.push(obj);
                 }
 
-                if (obj.__typename === 'Tweet' && obj.rest_id && obj.quoted_status_result?.result?.rest_id) {
-                    result.quotes.push([obj.rest_id, obj.quoted_status_result.result.rest_id]);
+                if (obj.__typename === 'Tweet' && obj.rest_id && (obj.quoted_status_result?.result?.rest_id || obj.quoted_tweet_results?.result?.rest_id)) {
+                    result.quotes.push([obj.rest_id, obj.quoted_status_result?.result?.rest_id ?? obj.quoted_tweet_results?.result?.rest_id]);
                 }
 
                 if (obj.__typename === 'Tweet' && Array.isArray(obj.card?.legacy?.binding_values)) {
@@ -219,7 +324,7 @@
                     _findTweets(obj[key], key);
                 }
             }
-        }
+        };
 
         return (obj) => {
             result = new InterceptedTweets();
@@ -233,6 +338,177 @@
             delete result.mediaTweets;
 
             for (const k of KeysToCheck) if (result[k].length > 0) return result;
-        }
+        };
     })();
+
+    // Relay store reader for xweb (covers SSR-hydrated tweets that never went through fetch/XHR)
+    const RelayReader = (() => {
+        let cachedRouter = null;
+        let lastSource = null;
+        const tweetKeyIndex = new Map();
+        let indexed = false;
+
+        const getSource = () => {
+            cachedRouter ||= findRouter();
+            const source = cachedRouter?.options?.context?.relayEnvironment?.getStore()?.getSource();
+            if (typeof source?.get !== 'function') return null;
+            if (source !== lastSource) {
+                lastSource = source;
+                tweetKeyIndex.clear();
+                indexed = false;
+            }
+            return source;
+        };
+
+        const follow = (source, val) => {
+            if (!val || typeof val !== 'object') return val;
+            if (typeof val.__ref === 'string') return source.get(val.__ref);
+            if (Array.isArray(val.__refs)) return val.__refs.map((ref) => source.get(ref)).filter(Boolean);
+            return val;
+        };
+
+        const at = (source, record, ...fields) => {
+            let cur = follow(source, record);
+            for (const field of fields) {
+                if (!cur || typeof cur !== 'object') return null;
+                cur = follow(source, cur[field]);
+            }
+            return cur ?? null;
+        };
+
+        const getTweetRecord = (source, tweetId) => {
+            let record = null;
+            try {
+                record = source.get(btoa(`Tweet:${tweetId}`));
+            } catch {}
+            if (record?.__typename === 'Tweet' && String(record.rest_id) === String(tweetId)) return record;
+
+            if (!indexed && typeof source.getRecordIDs === 'function') {
+                for (const key of source.getRecordIDs()) {
+                    const r = source.get(key);
+                    if (r?.__typename === 'Tweet' && r.rest_id) {
+                        tweetKeyIndex.set(String(r.rest_id), key);
+                    }
+                }
+                indexed = true;
+            }
+            const key = tweetKeyIndex.get(String(tweetId));
+            return key ? source.get(key) : null;
+        };
+
+        const extractMediaEntities = (source, tweet) => {
+            const rawList = at(source, tweet, 'media_entities2')
+                || at(source, tweet, 'media_entities')
+                || at(source, tweet, 'legacy', 'extended_entities', 'media');
+            if (!Array.isArray(rawList) || rawList.length === 0) return null;
+
+            return rawList.map((entity) => {
+                const e = follow(source, entity);
+                if (!e) return null;
+                const videoInfoRec = at(source, e, 'video_info');
+                let video_info;
+                if (videoInfoRec) {
+                    const variantsRaw = at(source, videoInfoRec, 'variants');
+                    const variants = Array.isArray(variantsRaw)
+                        ? variantsRaw.map(v => follow(source, v)).filter(Boolean)
+                        : [];
+                    video_info = { variants };
+                }
+                return {
+                    type: e.type,
+                    media_url_https: e.media_url_https,
+                    expanded_url: e.expanded_url,
+                    video_info
+                };
+            }).filter(Boolean);
+        };
+
+        const extractUsername = (source, tweet) => {
+            const result = at(source, tweet, 'core', 'user_results', 'result');
+            const user = at(source, result, 'user') || result;
+            return at(source, user, 'core', 'screen_name')
+                || at(source, user, 'legacy', 'screen_name')
+                || user?.screen_name
+                || null;
+        };
+
+        const readTweet = (tweetId) => {
+            const source = getSource();
+            if (!source) return null;
+            const tweet = getTweetRecord(source, tweetId);
+            if (!tweet) return null;
+
+            const intercepted = new InterceptedTweets();
+
+            // Check retweet
+            const rtResult = at(source, tweet, 'retweeted_status_result', 'result')
+                || at(source, tweet, 'legacy', 'retweeted_status_result', 'result')
+                || at(source, tweet, 'retweeted_tweet_results', 'result');
+            const rtTweet = rtResult ? (at(source, rtResult, 'tweet') || rtResult) : null;
+            const targetTweet = rtTweet?.rest_id ? rtTweet : tweet;
+
+            const username = extractUsername(source, targetTweet) || extractUsername(source, tweet);
+            const userId = at(source, targetTweet, 'core', 'user_results', 'result', 'rest_id')
+                || at(source, targetTweet, 'legacy', 'user_id_str');
+            if (username && userId) USER_CACHE.set(String(userId), username);
+
+            const mediaEntities = extractMediaEntities(source, targetTweet);
+            if (mediaEntities && mediaEntities.length > 0) {
+                const transfer = mediaFromTweet(String(tweetId), mediaEntities, userId, username);
+                if (transfer) intercepted.media.push(transfer);
+                if (targetTweet.rest_id && String(targetTweet.rest_id) !== String(tweetId)) {
+                    const rtTransfer = mediaFromTweet(String(targetTweet.rest_id), mediaEntities, userId, username);
+                    if (rtTransfer) intercepted.media.push(rtTransfer);
+                }
+            }
+
+            // Quoted tweet
+            const qtResult = at(source, targetTweet, 'quoted_status_result', 'result')
+                || at(source, targetTweet, 'quoted_tweet_results', 'result');
+            const qtTweet = qtResult ? (at(source, qtResult, 'tweet') || qtResult) : null;
+            const quotedId = qtTweet?.rest_id || at(source, targetTweet, 'legacy', 'quoted_status_id_str');
+            if (quotedId) {
+                intercepted.quotes.push([String(tweetId), String(quotedId)]);
+                // Also proactively extract quoted tweet's media if present
+                const qtMedia = extractMediaEntities(source, qtTweet);
+                if (qtMedia && qtMedia.length > 0) {
+                    const qtUser = extractUsername(source, qtTweet);
+                    const qtUserId = at(source, qtTweet, 'core', 'user_results', 'result', 'rest_id');
+                    const qtTransfer = mediaFromTweet(String(quotedId), qtMedia, qtUserId, qtUser);
+                    if (qtTransfer) intercepted.media.push(qtTransfer);
+                }
+            }
+
+            // URLs
+            const urls = at(source, targetTweet, 'entities', 'urls')
+                || at(source, targetTweet, 'legacy', 'entities', 'urls');
+            if (Array.isArray(urls)) {
+                for (const u of urls) {
+                    const rec = follow(source, u);
+                    if (rec?.url && rec?.expanded_url && rec.url.startsWith('https://t.co/')) {
+                        intercepted.urls.push([rec.url, rec.expanded_url]);
+                    }
+                }
+            }
+
+            delete intercepted.mediaTweets;
+            if (intercepted.media.length > 0 || intercepted.quotes.length > 0 || intercepted.urls.length > 0) {
+                return intercepted;
+            }
+            return null;
+        };
+
+        return { readTweet };
+    })();
+
+    window.addEventListener('ti-request-tweet-data', (e) => {
+        try {
+            const tweetId = typeof e.detail === 'string' ? e.detail : null;
+            if (!tweetId) return;
+            const data = RelayReader.readTweet(tweetId);
+            if (data) postNewData(data);
+        } catch (err) {
+            console.error('[TI RelayReader] Error reading tweet:', err);
+        }
+    });
 })();

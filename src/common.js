@@ -7,44 +7,48 @@
         return chrome;
     })();
 
+    const XWEB = 'body:not(:has(#react-root))';
+
     globalThis.CommonSelectors = {
         views: [
-            ':not(#react-root) [data-engagement-action="generic"]:has(> [aria-label="View count"])', // new ui
-            ':not(#react-root) [data-engagement-action="generic"]:has(> button:only-child > span:only-child > svg > use[href="#icon-bar-chart"])', // new ui
+            `${XWEB} [data-engagement-action="generic"]:has(> [aria-label="View count"])`, // new ui
+            `${XWEB} [data-engagement-action="generic"]:has(> button:only-child > span:only-child > svg > use[href="#icon-bar-chart"])`, // new ui
+            `${XWEB} [role="group"] > div:has(> a[href$="/analytics"])`, // new ui
+            `${XWEB} div:has(> a.x-engagement-button[href$="/analytics"])`, // new ui
             '#react-root div:has(> a[href$="/analytics"])',
             '#react-root div:has(> button[aria-label="View post analytics"])'
         ],
         share: [
-            ':not(#react-root) [data-engagement-action="share"]', // new ui
+            `${XWEB} [data-engagement-action="share"]`, // new ui
             '#react-root div:has(> div > button[aria-label="Share post"]:not([usy]))',
             '#react-root div:has(> div > button > div > div > svg > g > path[d^="M17 4c-1.1 0-2 .9-2 2 0 .33.08.65.22.92C15.56 7.56"])',
             '#react-root div:has(> div > button > div > div > svg > g > path[d^="M12 2.59l5.7 5.7-1.41 1.42L13 6.41V16h-2V6.41l-3.3 3.3-1.41-1.42L12"])',
         ],
         replies: [
-            ':not(#react-root) [data-engagement-action="reply"]', // new ui
+            `${XWEB} [data-engagement-action="reply"]`, // new ui
             '#react-root div:has(> button[data-testid="reply"])'
         ],
         retweets: [
-            ':not(#react-root) [data-engagement-action="retweet"]', // new ui
-            ':not(#react-root) [data-engagement-action="unretweet"]', // new ui
+            `${XWEB} [data-engagement-action="retweet"]`, // new ui
+            `${XWEB} [data-engagement-action="unretweet"]`, // new ui
             '#react-root div:has(> button[data-testid="retweet"])',
             '#react-root div:has(> button[data-testid="unretweet"])'
         ],
         likes: [
-            ':not(#react-root) [data-engagement-action="like"]', // new ui
-            ':not(#react-root) [data-engagement-action="unlike"]', // new ui
+            `${XWEB} [data-engagement-action="like"]`, // new ui
+            `${XWEB} [data-engagement-action="unlike"]`, // new ui
             '#react-root div:has(> button[data-testid="like"])',
             '#react-root div:has(> button[data-testid="unlike"])'
         ],
         bookmark: [
-            ':not(#react-root) div:has(> [data-engagement-action="bookmark"])', // new ui
-            ':not(#react-root) div:has(> [data-engagement-action="removeBookmark"])', // new ui
+            `${XWEB} [data-engagement-action="bookmark"]`, // new ui
+            `${XWEB} [data-engagement-action="removeBookmark"]`, // new ui
             '#react-root div:has(> button[data-testid="bookmark"])',
             '#react-root div:has(> button[data-testid="removeBookmark"])'
         ],
 
-        copy: ['div[usy-copy]'],
-        download: ['div[usy-download]']
+        copy: ['#react-root div[usy-copy]', `${XWEB} [usy-copy]`],
+        download: ['#react-root div[usy-download]', `${XWEB} [usy-download]`]
     };
 
     globalThis.Selectors = {

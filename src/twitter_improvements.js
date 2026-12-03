@@ -342,12 +342,7 @@
          * @returns {string}
          */
         url: (article) => {
-            // TODO: update
-            if (NEW_UI) {
-                for (const a of article.querySelectorAll('a:only-child:not(:has(*))[href]')) if (a.textContent.includes('·')) return a.href.split('?')[0];
-            } else {
-                for (const a of article.querySelectorAll('a')) if (a.querySelector('time')) return a.href.replace(/\/history$/, "");
-            }
+            for (const a of article.querySelectorAll('a')) if (a.querySelector('time')) return a.href.replace(/\/history$/, "");
             throw new TypeError("No URL Found");
         },
 
@@ -765,8 +760,7 @@
          * @returns {string}
          */
         respectiveURL: (image) => {
-            // TODO: fix this
-            let urlElem = NEW_UI ? image.parentElement?.parentElement?.parentElement?.parentElement?.querySelector('[href]') : image.closest('[href]');
+            let urlElem = image.closest('[href]');
             let url = urlElem?.href;
 
             const isInChat = url?.includes?.('/i/');
@@ -895,19 +889,11 @@
             shareButton = shareButton.cloneNode(true);
             shareButton.classList.add('usybuttonclickdiv');
             shareButton.setAttribute(attribute, "");
-            // TODO: update later
-            const button = NEW_UI ? shareButton : shareButton.querySelector('button');
+            const button = shareButton.querySelector('button');
             button.setAttribute('usy', '');
             button.disabled = false;
             button.classList.remove('r-icoktb'); // private tweet buttons more visible
             if (path) {
-                if (NEW_UI) {
-                    const use = shareButton.querySelector('use');
-                    if (use) {
-                        const path = document.createElementNS(use.namespaceURI, 'path');
-                        use.replaceWith(path);
-                    }
-                }
                 shareButton.querySelector('path').setAttribute("d", path);
             }
             shareButton.addEventListener('pointerover', Button.onhover.bind(null, button.firstElementChild));
@@ -1712,6 +1698,31 @@
         })()
     };
 
+    let XwebUI = null;
+
+    const getXwebUI = () => {
+        if (!XwebUI && typeof globalThis.TI_createXwebUI === 'function') {
+            XwebUI = globalThis.TI_createXwebUI({
+                MediaCache,
+                QuotesCache,
+                Downloaders,
+                Notification,
+                URLS,
+                Helpers,
+                Button,
+                Image,
+                Tweet,
+                Extras,
+                PATHS: {
+                    vx: vx_button_path,
+                    download: download_button_path,
+                    thumbnail: thumbnail_path
+                }
+            });
+        }
+        return XwebUI;
+    };
+
     const Observer = {
         /** @type {(MutationObserver | null)} */ observer: null,
         lastTimer: null,
@@ -1743,43 +1754,48 @@
             Observer.disable();
 
             Button.resetAll();
-            const callbackMappings = Observer.callbackMappings;
             const observerSettings = {subtree: true, childList: true};
-            let lastReactRoot;
-            let new_ui_message_displayed = false;
-            const getCallback = () => {
-                /** @type {[string, function(HTMLElement): *][]} */
-                const callbacks = [];
-                /** @type {[string, function(HTMLElement): *, ((url: string) => boolean)][]} */
-                const conditionalCallbacks = [];
+            let lastRoot;
+            let activeUiMode = null; // 'xweb' | 'rweb'
+            /** @type {[string, function(HTMLElement): *][]} */
+            let callbacks = [];
+            /** @type {[string, function(HTMLElement): *, ((url: string) => boolean)][]} */
+            let conditionalCallbacks = [];
+            let conditionalCallbacksExists = false;
 
+            const buildCallbacks = (mappings) => {
+                callbacks = [];
+                conditionalCallbacks = [];
                 const settings = {...GlobalSettings.setting, ...GlobalSettings.listeners};
-                for (const m in callbackMappings) if (settings[m]) {
-                    for (const cb of callbackMappings[m]) {
+                for (const m in mappings) if (settings[m]) {
+                    for (const cb of mappings[m]) {
                         if (cb.length === 2) callbacks.push(cb);
                         else conditionalCallbacks.push(cb);
                     }
                 }
-                const conditionalCallbacksExists = conditionalCallbacks.length > 0;
-                logInfo('Main observer loop callbacks:', callbacks);
+                conditionalCallbacksExists = conditionalCallbacks.length > 0;
+                logInfo(`Main observer loop callbacks (${activeUiMode}):`, callbacks);
+            };
+
+            const getCallback = () => {
                 const update = () => {
-                    if (!(lastReactRoot?.isConnected)) {
-                        lastReactRoot = document.getElementById('react-root');
-                        NEW_UI = false;
-                        if (!lastReactRoot) {
-                            // also a valid way to check the new ui
-                            // const isNewUI = Boolean(document.documentElement.dataset.appVersion);
-                            lastReactRoot = document.querySelector('div:has(> div > main)');
-                            if (lastReactRoot) NEW_UI = true;
-                        }
+                    const isXweb = Boolean(globalThis.TI_isXweb?.());
+                    const nextMode = isXweb ? 'xweb' : (document.getElementById('react-root') ? 'rweb' : null);
+                    if (!nextMode) return;
+
+                    if (nextMode !== activeUiMode) {
+                        activeUiMode = nextMode;
+                        NEW_UI = (activeUiMode === 'xweb');
+                        const mappings = NEW_UI ? (getXwebUI()?.callbackMappings ?? Observer.callbackMappings) : Observer.callbackMappings;
+                        buildCallbacks(mappings);
+                        lastRoot = null;
                     }
 
-                    if (NEW_UI && !new_ui_message_displayed && !GlobalTmpSettings.tmp?.new_ui_message_accepted) {
-                        new_ui_message_displayed = true;
-                        Notification.informationalError('You may be on the new UI revision! As the extension developer, I unfortunately do not have this yet, so features may be broken/not working until i recieve it. But don\'t worry, as soon as I recieve it I will update the extension. Thanks');
+                    if (!(lastRoot?.isConnected)) {
+                        lastRoot = NEW_UI ? (getXwebUI()?.getRoot() ?? document.body) : document.getElementById('react-root');
                     }
 
-                    if (lastReactRoot) {
+                    if (lastRoot && (callbacks.length > 0 || conditionalCallbacksExists)) {
                         if (!ACCENT_COLOUR) {
                             const colourElement = document.querySelector('a[href="/explore/tabs/for-you"]')?.firstElementChild;
                             if (colourElement) {
@@ -1789,32 +1805,29 @@
                         }
                         // uses this rather than called with observer to make sure it isn't re-started
                         Observer.observer?.disconnect();
-                        for (const [s, f] of callbacks) for (const a of lastReactRoot.querySelectorAll(s)) f(a);
+                        for (const [s, f] of callbacks) for (const a of lastRoot.querySelectorAll(s)) f(a);
                         let href;
                         if (conditionalCallbacksExists) href = window.location.href;
-                        for (const [s, f, cond] of conditionalCallbacks) if (cond(href)) for (const a of lastReactRoot.querySelectorAll(s)) f(a);
+                        for (const [s, f, cond] of conditionalCallbacks) if (cond(href)) for (const a of lastRoot.querySelectorAll(s)) f(a);
                         Observer.observer?.observe(document.body, observerSettings);
                     }
                 };
-                if (callbacks.length > 0) {
-                    update();
-                    if (GlobalSettings.setting.performance_mode) {
-                        let ticking = false;
-                        const updateWrapper = () => {
-                            update();
-                            ticking = false;
+
+                update();
+                if (GlobalSettings.setting.performance_mode) {
+                    let ticking = false;
+                    const updateWrapper = () => {
+                        update();
+                        ticking = false;
+                    };
+                    return () => {
+                        if (!ticking) {
+                            Observer.lastTimer = setTimeout(updateWrapper, 250);
+                            ticking = true;
                         }
-                        return () => {
-                            if (!ticking) {
-                                Observer.lastTimer = setTimeout(updateWrapper, 250);
-                                ticking = true;
-                            }
-                        };
-                    } else {
-                        return update;
-                    }
+                    };
                 } else {
-                    return Observer.disable;
+                    return update;
                 }
             };
             Observer.observer = new MutationObserver(getCallback());
@@ -1898,11 +1911,15 @@
                 listener: (e) => {
                     if (e.ctrlKey && e.key.toLowerCase() === 'c' && Tweet.previewing() && window.getSelection().isCollapsed) {
                         const id = Helpers.id(window.location.href);
+                        const tweetApi = NEW_UI ? (getXwebUI()?.Tweet ?? Tweet) : Tweet;
                         for (const elem of document.querySelectorAll('[usy-copy]')) {
-                            if (Helpers.id(Tweet.url(Tweet.nearestTweet(elem))) === id) {
-                                elem.click();
-                                break;
-                            }
+                            try {
+                                const nearest = tweetApi.nearestTweet(elem);
+                                if (nearest && Helpers.id(tweetApi.url(nearest)) === id) {
+                                    elem.click();
+                                    break;
+                                }
+                            } catch {}
                         }
                     }
                 }
