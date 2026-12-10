@@ -1,7 +1,8 @@
 (() => {
     'use strict';
 
-    const LOGO_SRC = '../icons/icon.svg';
+    const DEFAULT_LOGO_SRC = '../icons/icon.svg';
+    const ALT_LOGO_SRC = '../icons/alt/icon.svg';
 
     // Depth-tiered logo definitions (far -> near)
     // xFrac/yFrac: normalized viewport positions (0..1)
@@ -48,6 +49,7 @@
 
     let container = null;
     let items = [];
+    let currentLogoSrc = DEFAULT_LOGO_SRC;
     let enabled = false;
     let rafId = null;
     let lastTime = 0;
@@ -73,7 +75,7 @@
             const parallax = lerp(0.08, 0.55, Math.pow(d, 1.25));
 
             const img = document.createElement('img');
-            img.src = LOGO_SRC;
+            img.src = currentLogoSrc;
             img.alt = '';
             img.draggable = false;
             img.className = 'bg-logo-item';
@@ -184,6 +186,15 @@
         }
     };
 
+    const setLogo = (useAlt) => {
+        const nextSrc = useAlt ? ALT_LOGO_SRC : DEFAULT_LOGO_SRC;
+        if (nextSrc === currentLogoSrc) return;
+        currentLogoSrc = nextSrc;
+        for (let i = 0; i < items.length; ++i) {
+            items[i].el.src = currentLogoSrc;
+        }
+    };
+
     const setEnabled = (isEnabled) => {
         const next = Boolean(isEnabled);
         if (next === enabled) return;
@@ -218,10 +229,14 @@
     });
 
     GlobalSettings.onReady.promise.then(() => {
+        setLogo(GlobalSettings.extension_icon?.custom);
         setEnabled(GlobalSettings.setting?.settings_background_effect ?? true);
     });
 
     GlobalSettings.onUpdate.addListener((changes) => {
+        if (changes?.extension_icon) {
+            setLogo(GlobalSettings.extension_icon?.custom);
+        }
         if (changes?.setting) {
             setEnabled(GlobalSettings.setting?.settings_background_effect ?? true);
         }
