@@ -301,15 +301,14 @@
                     article.setAttribute('usy', '');
 
                     const bar = XwebTweet.actionBar(article);
-                    if (bar?.querySelector('[usy-copy]')) return;
-
-                    const btn = createBarButton(anchor, PATHS.vx, XwebTweet.vxButtonCallback, 'usy-copy');
-                    btn.TI_RESPECTIVE_ARTICLE = article;
-                    anchor.after(btn);
+                    if (bar && !bar.querySelector('[usy-copy]')) {
+                        const btn = createBarButton(anchor, PATHS.vx, XwebTweet.vxButtonCallback, 'usy-copy');
+                        btn.TI_RESPECTIVE_ARTICLE = article;
+                        anchor.after(btn);
+                    }
 
                     const altAnchor = XwebTweet.secondaryAnchor(article);
-                    if (altAnchor) {
-                        for (const copy of altAnchor.parentElement.querySelectorAll('[usy-copy]')) copy.remove();
+                    if (altAnchor && !altAnchor.parentElement.querySelector('[usy-copy]')) {
                         const altBtn = createBarButton(altAnchor, PATHS.vx, XwebTweet.vxButtonCallback, 'usy-copy');
                         altBtn.TI_RESPECTIVE_ARTICLE = article;
                         altAnchor.after(altBtn);
@@ -333,32 +332,35 @@
                         if (!media?.length || !article.isConnected) return;
                         article.setAttribute('usy-has-media', '');
                         const bar = XwebTweet.actionBar(article);
-                        if (!bar || bar.querySelector('.usybuttonclickdiv[usy-download]')) return;
-
                         const a = XwebTweet.defaultAnchor(article);
-                        if (!a) return;
+                        if (!bar || !a) return;
 
                         const cb = core.Tweet.mediaDownloadCallback.bind(null, media);
-                        const button = createBarButton(a, PATHS.download, cb, 'usy-download', cb);
                         const id_specific = `${id}-1`;
-                        if (media.length === 1) {
-                            button.setAttribute('ti-id', id_specific);
-                            SharedImage.addThumbnailSupport(button);
-                        } else {
-                            button.setAttribute('ti-id-vague', id);
-                        }
-                        a.after(button);
+                        const buttons = [];
 
-                        const buttons = [button];
+                        if (!bar.querySelector('.usybuttonclickdiv[usy-download]')) {
+                            const button = createBarButton(a, PATHS.download, cb, 'usy-download', cb);
+                            if (media.length === 1) {
+                                button.setAttribute('ti-id', id_specific);
+                                SharedImage.addThumbnailSupport(button);
+                            } else {
+                                button.setAttribute('ti-id-vague', id);
+                            }
+                            a.after(button);
+                            buttons.push(button);
+                        }
+
                         const altAnchor = XwebTweet.secondaryAnchor(article);
-                        if (altAnchor) {
-                            for (const old of altAnchor.parentElement.querySelectorAll('[usy-download]')) old.remove();
+                        if (altAnchor && !altAnchor.parentElement.querySelector('[usy-download]')) {
                             const altBtn = createBarButton(altAnchor, PATHS.download, cb, 'usy-download', cb);
                             if (media.length === 1) altBtn.setAttribute('ti-id', id_specific);
                             else altBtn.setAttribute('ti-id-vague', id);
                             altAnchor.after(altBtn);
                             buttons.push(altBtn);
                         }
+
+                        if (buttons.length === 0) return;
 
                         if (media.length > 1) {
                             void core.Tweet.downloadUpdateMarked(media, buttons);
@@ -369,8 +371,11 @@
                         }
                     }).catch(() => {
                         // Tweet has no media or Relay didn't have it yet; retry if media elements exist
+                        // or if this is the focused tweet on a /photo/ or /video/ page (where media lives outside <article>)
                         if (!article.isConnected) return;
-                        if (!article.querySelector('img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/card_img/"], video')) return;
+                        const hasInlineMedia = Boolean(article.querySelector('img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/card_img/"], video'));
+                        const isMediaPageFocused = MEDIA_URL_RE.test(window.location.pathname) && XwebTweet.isFocused(article);
+                        if (!hasInlineMedia && !isMediaPageFocused) return;
                         article.removeAttribute('usy-download');
                         setTimeout(() => {
                             if (article.isConnected && !article.hasAttribute('usy-download')) {
@@ -608,6 +613,35 @@
             }
         };
 
+        /**
+         * Find the focused article associated with an xweb media viewer modal.
+         * @param {Element | null} modal
+         * @returns {HTMLElement | null}
+         */
+        const focusedArticleForModal = (modal) => {
+            if (!modal) return null;
+            const modalFocused = modal.querySelector('[data-navigation-stop][tabindex="-1"] > article');
+            if (modalFocused) return /** @type {HTMLElement} */ (modalFocused);
+            for (const a of modal.querySelectorAll('article')) {
+                if (XwebTweet.isFocused(/** @type {HTMLElement} */ (a))) return /** @type {HTMLElement} */ (a);
+            }
+            for (const a of document.querySelectorAll('article')) {
+                if (XwebTweet.isFocused(/** @type {HTMLElement} */ (a))) return /** @type {HTMLElement} */ (a);
+            }
+            return null;
+        };
+
+        /**
+         * Run a tweet callback for the focused article when a modal bottom action bar is missing an injected button.
+         * @param {HTMLElement} group
+         * @param {function(HTMLElement): void} fn
+         */
+        const syncModalBottomBar = (group, fn) => {
+            if (group.closest('article') || !group.querySelector('[data-engagement-action="share"]')) return;
+            const art = focusedArticleForModal(group.closest('[role="dialog"]'));
+            if (art) fn(art);
+        };
+
         /** @type {Record<string, [string, function(HTMLElement): *, ((url: string) => boolean)?][]>} */
         const callbackMappings = {
             vx_button: [
@@ -615,6 +649,9 @@
                 ['article[usy] [role="group"]:not(:has([usy-copy]))', (group) => {
                     const article = group.closest('article');
                     if (article && XwebTweet.actionBar(article) === group) XwebTweet.addVXButton(article);
+                }],
+                ['[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"] [role="group"]:not(:has([usy-copy]))', (group) => {
+                    syncModalBottomBar(group, XwebTweet.addVXButton);
                 }]
             ],
             inline_download_button: [
@@ -622,9 +659,17 @@
                 ['article[usy-has-media] [role="group"]:not(:has([usy-download]))', (group) => {
                     const article = group.closest('article');
                     if (article && XwebTweet.actionBar(article) === group) XwebTweet.addDownloadButton(article);
+                }],
+                ['[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"] [role="group"]:not(:has([usy-download]))', (group) => {
+                    syncModalBottomBar(group, XwebTweet.addDownloadButton);
                 }]
             ],
-            bookmark_on_photo_page: [['article:not([usy-bookmarked])', XwebTweet.copyBookmarkButton]],
+            bookmark_on_photo_page: [
+                ['article:not([usy-bookmarked])', XwebTweet.copyBookmarkButton],
+                ['[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"] [role="group"]:not(:has([usy-bookmark]))', (group) => {
+                    syncModalBottomBar(group, XwebTweet.copyBookmarkButton);
+                }]
+            ],
             media_download_button: [
                 [`img[src^="https://pbs.twimg.com/media/"]:not([usy-media]),
                   img[src^="https://pbs.twimg.com/card_img/"]:not([usy-media])`, XwebImage.addImageButton],
