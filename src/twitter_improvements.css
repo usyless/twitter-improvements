@@ -14,12 +14,10 @@
 #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) {
     container-type: inline-size;
     flex-wrap: nowrap;
-    justify-content: space-between;
-    column-gap: 2px;
 }
 
 #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div {
-    flex: 0 1 auto !important;
+    flex-basis: auto !important;
     min-width: 0;
 }
 
@@ -65,8 +63,6 @@
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) {
     container-type: inline-size;
     flex-wrap: nowrap;
-    justify-content: space-between;
-    column-gap: 2px;
 }
 
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) > div,
@@ -74,7 +70,7 @@ body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-copy],
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-download],
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-bookmark] {
-    flex: 0 1 auto !important;
+    flex-basis: auto !important;
     min-width: 0;
 }
 
