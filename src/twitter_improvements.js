@@ -1883,6 +1883,7 @@
             clearTimeout(Observer.lastTimer);
             Observer.observer?.disconnect();
             Observer.observer = null;
+            XwebUI?.reset?.();
         }
     };
 

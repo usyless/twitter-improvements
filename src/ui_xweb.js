@@ -121,7 +121,8 @@
             return clone;
         };
 
-        const observedActionBars = new WeakSet();
+        /** @type {Set<HTMLElement>} */
+        const observedActionBars = new Set();
 
         /**
          * Detect whether an xweb action bar has wrapped onto multiple lines and toggle [usy-wrapped].
@@ -149,14 +150,30 @@
                 const bar = /** @type {HTMLElement} */ (entry.target);
                 if (!bar.isConnected) {
                     actionBarResizeObserver.unobserve(bar);
+                    observedActionBars.delete(bar);
                     continue;
                 }
                 updateActionBarWrap(bar);
             }
         });
 
+        const pruneActionBars = () => {
+            for (const bar of observedActionBars) {
+                if (!bar.isConnected) {
+                    actionBarResizeObserver.unobserve(bar);
+                    observedActionBars.delete(bar);
+                }
+            }
+        };
+
+        const disconnectActionBars = () => {
+            actionBarResizeObserver.disconnect();
+            observedActionBars.clear();
+        };
+
         /** @param {HTMLElement | null} bar */
         const observeActionBar = (bar) => {
+            pruneActionBars();
             if (!bar) return;
             if (!observedActionBars.has(bar)) {
                 observedActionBars.add(bar);
@@ -670,7 +687,8 @@
             getRoot: () => document.body,
             Tweet: XwebTweet,
             Image: XwebImage,
-            callbackMappings
+            callbackMappings,
+            reset: disconnectActionBars
         };
     };
 
