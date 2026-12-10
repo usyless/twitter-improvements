@@ -2093,7 +2093,19 @@
                     e.stopPropagation();
                     e.stopImmediatePropagation();
 
-                    ChatHelpers.spaNavigate(link.href, window.history.state?.state || {});
+                    const targetUrl = link.href;
+                    const extraState = window.history.state?.state || {};
+                    if (NEW_UI && targetUrl.includes('?')) {
+                        const baseUrl = targetUrl.split('?')[0];
+                        ChatHelpers.spaNavigate(baseUrl, extraState);
+                        setTimeout(() => {
+                            if (window.location.href.split('?')[0] !== baseUrl) return;
+                            window.history.replaceState(window.history.state, '', targetUrl);
+                            window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+                        }, 100);
+                    } else {
+                        ChatHelpers.spaNavigate(targetUrl, extraState);
+                    }
                 },
                 options: {capture: true}
             }],
