@@ -701,6 +701,11 @@
         'Hidden Elements': {
             'Global': [
                 {
+                    name: 'hide_ads',
+                    category: 'style',
+                    description: 'Ads (promoted posts)',
+                },
+                {
                     name: 'hide_grok',
                     category: 'style',
                     description: 'Everything "Grok"',

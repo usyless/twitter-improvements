@@ -165,6 +165,10 @@
                 ], st: HideType.UNSET_DISPLAY}
         ],
 
+        hide_ads: {s: [
+            '#react-root div[data-testid="cellInnerDiv"]:has(> div > div > div[data-testid="placementTracking"] article)',
+            `${XWEB} div[data-navigation-stop]:has(> article a.x-link:not([href$="/creator-subscriptions/subscribe"]) + button[data-slot="xds-menu-trigger"])`
+        ], st: HideType.DISPLAY},
         more_media_icon_visible: {
             s: [
                 '#react-root a[href$="/photo/1"] > div + svg',

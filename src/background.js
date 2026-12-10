@@ -318,6 +318,10 @@ const defaultSettings = {
             default: false,
             validate: CONSTRAINTS.BOOLEAN
         },
+        hide_ads: {
+            default: true,
+            validate: CONSTRAINTS.BOOLEAN
+        },
         hide_notifications: {
             default: false,
             validate: CONSTRAINTS.BOOLEAN
