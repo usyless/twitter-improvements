@@ -14,6 +14,7 @@
             `${XWEB} [data-engagement-action="generic"]:has(> [aria-label="View count"])`, // new ui
             `${XWEB} [data-engagement-action="generic"]:has(> button:only-child > span:only-child > svg > use[href="#icon-bar-chart"])`, // new ui
             `${XWEB} [role="group"] > div:has(> a[href$="/analytics"])`, // new ui
+            `${XWEB} [role="group"] > div:not(:has([data-engagement-action])):has(a.x-engagement-button[href$="/analytics"])`, // new ui (expanded media preview)
             `${XWEB} div:has(> a.x-engagement-button[href$="/analytics"])`, // new ui
             '#react-root div:has(> a[href$="/analytics"])',
             '#react-root div:has(> button[aria-label="View post analytics"])'
