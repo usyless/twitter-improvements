@@ -975,6 +975,10 @@
             for (const e of document.querySelectorAll('[usy-profile-url-media]')) {
                 e.removeAttribute('usy-profile-url-media');
             }
+            for (const e of document.querySelectorAll('[usy-media-tab-adjusted]')) {
+                if (e.dataset.usyOrigMediaHref) e.setAttribute('href', e.dataset.usyOrigMediaHref);
+                e.removeAttribute('usy-media-tab-adjusted');
+            }
         },
 
         /**
@@ -1562,6 +1566,25 @@
         },
 
         /**
+         * Rewrite the old UI profile Media tab href to match the configured default_media_tab_mode.
+         * @param {HTMLAnchorElement} link
+         */
+        adjustMediaTabURL: (link) => {
+            const mode = GlobalSettings.listeners.default_media_tab_mode;
+            if (!mode) return;
+            const href = link.getAttribute('href');
+            if (!href || Helpers.countChar(href, '/') !== 2 || !href.endsWith('/media')) return;
+            const userBase = href.slice(0, -'/media'.length);
+            if (!userBase || Helpers.builtInPaths.has(userBase)) return;
+
+            const targetHref = `${userBase}/${mode}`;
+            if (href === targetHref) return;
+            link.dataset.usyOrigMediaHref = href;
+            link.setAttribute('href', targetHref);
+            link.setAttribute('usy-media-tab-adjusted', '');
+        },
+
+        /**
          * @param {HTMLVideoElement} video
          */
         preventAutoScroll: (video) => {
@@ -1788,6 +1811,7 @@
             hide_bottom_bar_completely: [['div[data-testid="BottomBar"]', Extras.hideBottomBar]],
             replace_tweet_urls: [['a[href^="https://t.co/"]:not([usy-url-replaced])', Extras.replaceURL]],
             replace_user_urls_with_media: [['a[href^="/"]:not([usy-profile-url-media])', Extras.makeURLMedia]],
+            default_media_tab_mode: [['[role="tablist"] a[role="tab"][href$="/media"]', Extras.adjustMediaTabURL]],
             prevent_video_autoscroll: [[
                 'video:not([usy-noscroll])', Extras.preventAutoScroll, (url) => url.includes('/mediaViewer?')
             ]]
@@ -2141,12 +2165,12 @@
                     }
                     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 
-                    const tab = e.target?.closest?.('[role="tablist"] a[role="tab"][href$="/media"]');
+                    const tab = e.target?.closest?.('[role="tablist"] a[role="tab"][href*="/media"]');
                     if (!tab || tab.getAttribute('aria-selected') === 'true') return;
 
-                    const href = tab.getAttribute('href');
-                    if (!href || Helpers.countChar(href, '/') !== 2) return;
-                    const userBase = href.slice(0, -'/media'.length);
+                    const origHref = tab.dataset.usyOrigMediaHref || tab.getAttribute('href')?.split('?')[0];
+                    if (!origHref || !origHref.endsWith('/media') || Helpers.countChar(origHref, '/') !== 2) return;
+                    const userBase = origHref.slice(0, -'/media'.length);
                     if (!userBase || Helpers.builtInPaths.has(userBase)) return;
 
                     e.preventDefault();
