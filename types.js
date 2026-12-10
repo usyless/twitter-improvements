@@ -46,10 +46,17 @@
  */
 
 /**
+ * @typedef {Object} DownloadModifierRule
+ * @property {string[]} keys
+ * @property {string} save_directory
+ * @property {('inherit' | 'browser' | 'off' | 'on')} save_as_prompt
+ * @property {boolean} download_all
+ */
+
+/**
  * @typedef {Object} EventModifiers
- * @property {boolean} shift
- * @property {boolean} ctrl
- * @property {boolean} alt
+ * @property {string[]} keys
+ * @property {boolean} [download_all]
  */
 
 /**
@@ -59,7 +66,7 @@
  * @property {string} [button]
  * @property {string} [category]
  * @property {({ name: string, type: string })[]} [choices]
- * @property {('text' | 'choice' | 'button' | 'number' | 'quickPick' | 'break')} [type]
+ * @property {('text' | 'choice' | 'button' | 'number' | 'quickPick' | 'break' | 'downloadModifiers')} [type]
  * @property {[string, string][]} [quickPicks]
  * @property {function(HTMLElement): *} [post]
  * @property {Record<string, string>} [attributes]

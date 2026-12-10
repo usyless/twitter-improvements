@@ -373,8 +373,15 @@
          */
         mediaDownloadCallback: (media, ev) => {
             if (ev.type === 'click') {
-                if (media.length === 1) Downloaders.download_all(media, Helpers.eventModifiers(ev));
-                else Notification.createDownloadChoices(media, ev);
+                const modifiers = Helpers.eventModifiers(ev);
+                if (media.length === 1) {
+                    Downloaders.download_all(media, modifiers);
+                } else if (modifiers.download_all) {
+                    Downloaders.download_all(media, modifiers,
+                        GlobalSettings.download_preferences.download_all_override_saved ? {override: true} : {softOverride: true});
+                } else {
+                    Notification.createDownloadChoices(media, ev);
+                }
             } else {
                 if (media.length === 1) Button.handleClick(null, media[0].save_id, null);
                 else Notification.create('Multi-media tweet\nClick download button first to modify history', 'error');
@@ -822,7 +829,11 @@
                 return;
             }
 
-            if (GlobalSettings.download_preferences.download_picker_on_media_page
+            const modifiers = (ev.type === 'click') ? Helpers.eventModifiers(ev) : null;
+            if (modifiers?.download_all && media.length > 1) {
+                Downloaders.download_all(media, modifiers,
+                    GlobalSettings.download_preferences.download_all_override_saved ? {override: true} : {softOverride: true});
+            } else if (GlobalSettings.download_preferences.download_picker_on_media_page
                 && media?.length > 1 && location.pathname.endsWith('/media')) {
                 // if using ti-id-vague, this should always be true
                 Notification.createDownloadChoices(media, ev);
@@ -830,7 +841,7 @@
                 const /** @type {MediaItem} */ exactMedia = media?.[(+split[1]) - 1];
                 Button.handleClick(ev, save_id, () => {
                     if (exactMedia) {
-                        Downloaders.download_all(exactMedia, Helpers.eventModifiers(ev));
+                        Downloaders.download_all(exactMedia, modifiers ?? Helpers.eventModifiers(ev));
                     } else {
                         Notification.create('Error saving, try again', 'error');
                     }
@@ -1253,10 +1264,11 @@
                 }
                 Button.triggerHaptics();
                 const choice = +choiceBtn.dataset.index - 1;
-                if (!Number.isInteger(choice)) {
-                    Downloaders.download_all(choices, Helpers.eventModifiers(e),
+                const modifiers = Helpers.eventModifiers(e);
+                if (!Number.isInteger(choice) || modifiers.download_all) {
+                    Downloaders.download_all(choices, modifiers,
                         GlobalSettings.download_preferences.download_all_override_saved ? {override: true} : {softOverride: true});
-                } else Downloaders.download_all(choices[choice], Helpers.eventModifiers(e));
+                } else Downloaders.download_all(choices[choice], modifiers);
             });
             popup.addEventListener('contextmenu', (e) => {
                 const btn = e.target.closest('.usyDownloadChoiceButton'), save_id = btn?.getAttribute('ti-id');
@@ -1663,7 +1675,14 @@
          * @param {MouseEvent} e
          * @returns {EventModifiers}
          */
-        eventModifiers: ({shiftKey: shift, ctrlKey: ctrl, altKey: alt}) => ({shift, ctrl, alt}),
+        eventModifiers: (e) => {
+            const keys = KeyTracker.getActiveKeys(e);
+            const matched = DownloadModifiers.match(keys, GlobalSettings.download_preferences.download_modifiers);
+            return {
+                keys,
+                download_all: Boolean(matched?.download_all),
+            };
+        },
 
         allHoveringElements: () => document.querySelectorAll(':hover'),
 
@@ -2155,9 +2174,73 @@
         }
     };
 
+    const KeyTracker = (() => {
+        const pressedKeys = new Set();
+        let active = false;
+
+        const onKeyDown = (e) => {
+            const key = DownloadModifiers.normalizeKey(e);
+            if (key) pressedKeys.add(key);
+        };
+        const onKeyUp = (e) => {
+            const key = DownloadModifiers.normalizeKey(e);
+            if (key) pressedKeys.delete(key);
+        };
+        const clear = () => pressedKeys.clear();
+        const onVisibilityChange = () => {
+            if (document.hidden) pressedKeys.clear();
+        };
+
+        const needsTracking = () => {
+            if (isAndroid) return false;
+            const rules = GlobalSettings.download_preferences?.download_modifiers;
+            if (!Array.isArray(rules) || rules.length === 0) return false;
+            return rules.some((r) => Array.isArray(r?.keys) && r.keys.some((k) => !DownloadModifiers.MODIFIER_ORDER.includes(k)));
+        };
+
+        const sync = () => {
+            const shouldTrack = needsTracking();
+            if (shouldTrack && !active) {
+                window.addEventListener('keydown', onKeyDown, { capture: true, passive: true });
+                window.addEventListener('keyup', onKeyUp, { capture: true, passive: true });
+                window.addEventListener('blur', clear, { passive: true });
+                window.addEventListener('contextmenu', clear, { capture: true, passive: true });
+                document.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
+                active = true;
+            } else if (!shouldTrack && active) {
+                window.removeEventListener('keydown', onKeyDown, { capture: true });
+                window.removeEventListener('keyup', onKeyUp, { capture: true });
+                window.removeEventListener('blur', clear);
+                window.removeEventListener('contextmenu', clear, { capture: true });
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+                pressedKeys.clear();
+                active = false;
+            }
+        };
+
+        /**
+         * @param {MouseEvent} ev
+         * @returns {string[]}
+         */
+        const getActiveKeys = (ev) => {
+            const keys = new Set();
+            for (const k of pressedKeys) {
+                if (!DownloadModifiers.MODIFIER_ORDER.includes(k)) keys.add(k);
+            }
+            if (ev?.ctrlKey) keys.add('Ctrl');
+            if (ev?.altKey) keys.add('Alt');
+            if (ev?.shiftKey) keys.add('Shift');
+            if (ev?.metaKey) keys.add('Meta');
+            return DownloadModifiers.normalizeCombo(keys);
+        };
+
+        return { sync, getActiveKeys };
+    })();
+
     const start = () => {
         Observer.start();
         Listeners.start();
+        KeyTracker.sync();
     }
 
     Promise.all([
@@ -2171,6 +2254,7 @@
         else if (Object.hasOwn(changes, 'image_preferences') || Object.hasOwn(changes, 'download_preferences')) Image.resetAll();
 
         if (Object.hasOwn(changes, 'listeners')) Listeners.start();
+        if (Object.hasOwn(changes, 'download_preferences')) KeyTracker.sync();
     });
 
     extension.runtime.onMessage.addListener((message) => {

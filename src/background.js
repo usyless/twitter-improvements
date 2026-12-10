@@ -208,33 +208,22 @@ const defaultSettings = {
             default: 'browser',
             validate: CONSTRAINTS.VALUES('browser', 'off', 'on')
         },
-        save_as_prompt_shift: {
-            default: 'browser',
-            validate: CONSTRAINTS.VALUES('browser', 'off', 'on')
-        },
-        save_as_prompt_ctrl: {
-            default: 'browser',
-            validate: CONSTRAINTS.VALUES('browser', 'off', 'on')
-        },
-        save_as_prompt_alt: {
-            default: 'browser',
-            validate: CONSTRAINTS.VALUES('browser', 'off', 'on')
-        },
         save_directory: {
             default: '',
             validate: CONSTRAINTS.ALL_OF(CONSTRAINTS.STRING, CONSTRAINTS.DESKTOP)
         },
-        save_directory_shift: {
-            default: '',
-            validate: CONSTRAINTS.ALL_OF(CONSTRAINTS.STRING, CONSTRAINTS.DESKTOP)
-        },
-        save_directory_ctrl: {
-            default: '',
-            validate: CONSTRAINTS.ALL_OF(CONSTRAINTS.STRING, CONSTRAINTS.DESKTOP)
-        },
-        save_directory_alt: {
-            default: '',
-            validate: CONSTRAINTS.ALL_OF(CONSTRAINTS.STRING, CONSTRAINTS.DESKTOP)
+        download_modifiers: {
+            default: [],
+            validate: CONSTRAINTS.ALL_OF(
+                CONSTRAINTS.DESKTOP,
+                (a) => Array.isArray(a) && a.every((m) =>
+                    m != null && typeof m === 'object'
+                    && Array.isArray(m.keys) && m.keys.every((k) => typeof k === 'string' && k.length > 0)
+                    && typeof m.save_directory === 'string'
+                    && ['inherit', 'browser', 'off', 'on'].includes(m.save_as_prompt)
+                    && typeof m.download_all === 'boolean'
+                )
+            )
         },
         save_format: {
             default: '[twitter] {username} - {tweetId} - {tweetNum}',
@@ -466,8 +455,17 @@ const defaultSettings = {
 
 const defaultSettingToSetting = (set) => {
     const out = {};
-    for (const s in set) out[s] = set[s].default;
+    for (const s in set) {
+        const val = set[s].default;
+        out[s] = (val != null && typeof val === 'object') ? structuredClone(val) : val;
+    }
     return out;
+}
+
+const isEqualToDefault = (defVal, val) => {
+    if (defVal === val) return true;
+    if (Array.isArray(defVal) && Array.isArray(val) && defVal.length === 0 && val.length === 0) return true;
+    return false;
 }
 
 const Settings = { // Setting handling
@@ -505,7 +503,7 @@ const Settings = { // Setting handling
                 for (const setting in storageCategory) {
                     if (Object.hasOwn(defaults, setting)
                         && defaults[setting].validate(storageCategory[setting])
-                        && (defaults[setting].default !== storageCategory[setting])) {
+                        && !isEqualToDefault(defaults[setting].default, storageCategory[setting])) {
                         settingsCategory[setting] = storageCategory[setting];
                     } else {
                         updateStorage = true;
@@ -759,20 +757,22 @@ extension.downloads?.onChanged?.addListener?.(({error, state, id}) => {
  * @param {number} [tabId]
  * @return {Promise<number>}
  */
-function download(url, filename, modifiers={ctrl: false, shift: false, alt: false}, {media, parts}={}, tabId) {
+function download(url, filename, modifiers={keys: []}, {media, parts}={}, tabId) {
     if (isAndroid && !isEdgeAndroid) {
         sendToTab({ type: 'download', url, filename, media, modifiers }, tabId);
         return Promise.resolve(-1);
     } else {
         return Settings.getSettings().then(() => {
             const {
-                save_as_prompt, save_as_prompt_shift, save_as_prompt_ctrl, save_as_prompt_alt,
-                save_directory, save_directory_shift, save_directory_ctrl, save_directory_alt
+                save_as_prompt,
+                save_directory,
+                download_modifiers
             } = Settings.download_preferences;
 
-            const [rawDirectory, save_as] = (modifiers.shift) ? [save_directory_shift, save_as_prompt_shift]
-                : (modifiers.ctrl) ? [save_directory_ctrl, save_as_prompt_ctrl]
-                    : (modifiers.alt) ? [save_directory_alt, save_as_prompt_alt] : [save_directory, save_as_prompt];
+            const activeKeys = Array.isArray(modifiers?.keys) ? modifiers.keys : [];
+            const matched = DownloadModifiers.match(activeKeys, download_modifiers);
+            const rawDirectory = (matched && matched.save_directory !== '') ? matched.save_directory : save_directory;
+            const save_as = (matched && matched.save_as_prompt !== 'inherit') ? matched.save_as_prompt : save_as_prompt;
 
             const directory = (rawDirectory && parts) ? formatTemplate(parts, rawDirectory) : (rawDirectory || '');
             let fullPath = sanitisePath((directory?.length > 0 ? `${directory}/` : '') + filename);
@@ -1012,13 +1012,57 @@ function saveImage(url, sourceURL) {
             url: sourceURL.replace(/name=[^&]*/, "name=orig"),
             tweetURL: url,
             type: 'Image'
-        }], modifiers: {shift: false, ctrl: false, alt: false}}, () => sendToTab({type: 'image_saved'}))
+        }], modifiers: {keys: []}}, () => sendToTab({type: 'image_saved'}))
 }
 
 // migrating to new settings format
 /** @param {string} previousVersion */
 async function migrateSettings(previousVersion) {
     const migrations = [
+        ['1.10.1', async () => {
+            if (isAndroid) return;
+            /** @type {Settings} */
+            const s = await extension.storage.local.get('download_preferences');
+            const prefs = s?.download_preferences;
+            if (!prefs || typeof prefs !== 'object') return;
+
+            const legacyModifiers = [
+                ['Shift', 'save_directory_shift', 'save_as_prompt_shift'],
+                ['Ctrl', 'save_directory_ctrl', 'save_as_prompt_ctrl'],
+                ['Alt', 'save_directory_alt', 'save_as_prompt_alt'],
+            ];
+
+            if (prefs.download_modifiers == null) {
+                const migrated = [];
+                for (const [key, dirKey, promptKey] of legacyModifiers) {
+                    const dir = typeof prefs[dirKey] === 'string' ? prefs[dirKey] : '';
+                    const prompt = ['browser', 'off', 'on'].includes(prefs[promptKey]) ? prefs[promptKey] : 'browser';
+                    if (dir !== '' || prompt !== 'browser') {
+                        migrated.push({
+                            keys: [key],
+                            save_directory: dir,
+                            save_as_prompt: (prompt !== 'browser') ? prompt : 'inherit',
+                            download_all: false,
+                        });
+                    }
+                }
+                if (migrated.length > 0) prefs.download_modifiers = migrated;
+            }
+
+            let hadLegacy = false;
+            for (const [, dirKey, promptKey] of legacyModifiers) {
+                if (Object.hasOwn(prefs, dirKey)) {
+                    delete prefs[dirKey];
+                    hadLegacy = true;
+                }
+                if (Object.hasOwn(prefs, promptKey)) {
+                    delete prefs[promptKey];
+                    hadLegacy = true;
+                }
+            }
+
+            if (hadLegacy) return extension.storage.local.set(s);
+        }],
         ['1.7.8', () => new Promise((resolve, reject) => {
             getHistoryDB().then((db) => {
                 const transaction = db.transaction('download_history', 'readwrite');
@@ -1192,15 +1236,20 @@ async function migrateSettings(previousVersion) {
         }]
     ];
 
-    previousVersion = (previousVersion?.match?.(/\d+/g) ?? []).join('');
+    const prevParts = (previousVersion?.match?.(/\d+/g) ?? []).map(Number);
     /**
      * @param {string} maxVersion
      * @returns {boolean}
      */
     const previousIsBelow = (maxVersion) => {
-        maxVersion = (maxVersion?.match?.(/\d+/g) ?? []).join('');
-        const length = Math.max(previousVersion.length, maxVersion.length);
-        return +previousVersion.padEnd(length, '0') < +maxVersion.padEnd(length, '0');
+        const maxParts = (maxVersion?.match?.(/\d+/g) ?? []).map(Number);
+        const length = Math.max(prevParts.length, maxParts.length);
+        for (let i = 0; i < length; ++i) {
+            const p = prevParts[i] ?? 0;
+            const m = maxParts[i] ?? 0;
+            if (p !== m) return p < m;
+        }
+        return false;
     }
 
     const m = [];

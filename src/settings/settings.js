@@ -873,49 +873,10 @@
                     class: [PLATFORMS.DESKTOP_ONLY] // hide this entire category
                 },
                 {
-                    name: 'save_directory_shift',
+                    name: 'download_modifiers',
                     category: 'download_preferences',
-                    description: 'Holding shift: Relative file save directory (supports all filename templates)',
-                    type: 'text',
-                },
-                {
-                    name: 'save_as_prompt_shift',
-                    category: 'download_preferences',
-                    description: 'Holding shift: Prompt to "Save As" when saving files with this extension',
-                    type: 'choice',
-                    choices: [{name: 'Follow browser setting', type: 'browser'}, {name: 'Don\'t prompt', type: 'off'}, {name: 'Prompt', type: 'on'}],
-                },
-                {
-                    type: 'break',
-                },
-                {
-                    name: 'save_directory_ctrl',
-                    category: 'download_preferences',
-                    description: 'Holding ctrl: Relative file save directory (supports all filename templates)',
-                    type: 'text',
-                },
-                {
-                    name: 'save_as_prompt_ctrl',
-                    category: 'download_preferences',
-                    description: 'Holding ctrl: Prompt to "Save As" when saving files with this extension',
-                    type: 'choice',
-                    choices: [{name: 'Follow browser setting', type: 'browser'}, {name: 'Don\'t prompt', type: 'off'}, {name: 'Prompt', type: 'on'}],
-                },
-                {
-                    type: 'break',
-                },
-                {
-                    name: 'save_directory_alt',
-                    category: 'download_preferences',
-                    description: 'Holding alt: Relative file save directory (supports all filename templates)',
-                    type: 'text',
-                },
-                {
-                    name: 'save_as_prompt_alt',
-                    category: 'download_preferences',
-                    description: 'Holding alt: Prompt to "Save As" when saving files with this extension',
-                    type: 'choice',
-                    choices: [{name: 'Follow browser setting', type: 'browser'}, {name: 'Don\'t prompt', type: 'off'}, {name: 'Prompt', type: 'on'}],
+                    description: 'Download Modifier Shortcuts',
+                    type: 'downloadModifiers',
                 },
             ],
             'Save file name': [
@@ -1144,6 +1105,307 @@
                 dependency_style_text += `${e.dependsUpon.map(({id, values}) => `body:has([id="${id}"]${values.map(v => `:not([value="${v}"])`).join('')}) [id=${break_id}]`).join(',')}{display:none!important}`;
             }
             return elem;
+        },
+        downloadModifiers: (e) => {
+            const outer = document.createElement('div');
+            outer.classList.add('downloadModifiersWrapper');
+            outer.properties = e;
+            outer.dataset.setting = '';
+
+            const label = document.createElement('label');
+            label.textContent = e.description || '';
+            label.classList.add('downloadModifiersTitle');
+
+            const hint = document.createElement('div');
+            hint.classList.add('downloadModifiersHint');
+            hint.textContent = 'Hold a shortcut while clicking a download button to override options or immediately download all media in a tweet. More specific combos take priority; keys are tracked passively so X/Twitter hotkeys continue working normally.';
+
+            const container = document.createElement('div');
+            container.id = e.name;
+            container.classList.add('downloadModifiersContainer');
+            container.value = [];
+
+            const list = document.createElement('div');
+            list.classList.add('downloadModifiersList');
+
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.classList.add('downloadModifiersAddBtn');
+            addBtn.textContent = '+ Add Modifier Shortcut';
+
+            container.append(list, addBtn);
+            outer.append(label, hint, container);
+
+            e.element = outer;
+            e.valueElement = container;
+            e.valueProperty = 'value';
+            valuesToUpdate.push(e);
+            container.addEventListener('change', update_value);
+
+            let currentRules = [];
+            let stopActiveRecording = null;
+
+            const cloneRules = (rules) => (Array.isArray(rules) ? rules : []).map((r) => ({
+                keys: DownloadModifiers.normalizeCombo(r?.keys ?? []),
+                save_directory: typeof r?.save_directory === 'string' ? r.save_directory : '',
+                save_as_prompt: ['inherit', 'browser', 'off', 'on'].includes(r?.save_as_prompt) ? r.save_as_prompt : 'inherit',
+                download_all: Boolean(r?.download_all),
+            }));
+
+            const commit = () => {
+                const cloned = cloneRules(currentRules);
+                currentRules = cloned;
+                container.value = cloned;
+                container.dispatchEvent(changeEvent);
+                setSettingsPaneHeight?.();
+            };
+
+            const render = (rules, force = false) => {
+                const next = cloneRules(rules);
+                if (!force && JSON.stringify(next) === JSON.stringify(currentRules) && list.childElementCount === next.length) {
+                    return;
+                }
+                if (stopActiveRecording) {
+                    stopActiveRecording();
+                    stopActiveRecording = null;
+                }
+                currentRules = next;
+                container.value = next;
+                list.textContent = '';
+
+                const seenCombos = new Set();
+
+                currentRules.forEach((rule, idx) => {
+                    const card = document.createElement('div');
+                    card.classList.add('modifierRuleCard');
+
+                    // Header: keybind button + priority/delete controls
+                    const headerRow = document.createElement('div');
+                    headerRow.classList.add('modifierRuleHeader');
+
+                    const keyBtn = document.createElement('button');
+                    keyBtn.type = 'button';
+                    keyBtn.classList.add('modifierKeyButton');
+                    const updateKeyBtnText = (keys = rule.keys) => {
+                        const formatted = DownloadModifiers.formatCombo(keys);
+                        keyBtn.textContent = formatted || 'Click to record shortcut...';
+                        keyBtn.classList.toggle('unset', !formatted);
+                    };
+                    updateKeyBtnText();
+
+                    keyBtn.addEventListener('click', () => {
+                        if (stopActiveRecording) {
+                            stopActiveRecording();
+                            stopActiveRecording = null;
+                        }
+
+                        const recorded = new Set();
+                        const held = new Set();
+                        keyBtn.classList.add('recording');
+                        keyBtn.classList.remove('unset');
+                        keyBtn.textContent = 'Press keys... (Esc to cancel)';
+
+                        const finish = (save) => {
+                            window.removeEventListener('keydown', onKeyDown, true);
+                            window.removeEventListener('keyup', onKeyUp, true);
+                            window.removeEventListener('pointerdown', onOutsidePointer, true);
+                            window.removeEventListener('blur', onBlur);
+                            keyBtn.classList.remove('recording');
+                            stopActiveRecording = null;
+
+                            if (save && recorded.size > 0) {
+                                rule.keys = DownloadModifiers.normalizeCombo(recorded);
+                                commit();
+                                render(currentRules, true);
+                            } else {
+                                updateKeyBtnText();
+                            }
+                        };
+
+                        const onKeyDown = (ev) => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            if (ev.code === 'Escape' && held.size === 0 && recorded.size === 0) {
+                                finish(false);
+                                return;
+                            }
+                            const k = DownloadModifiers.normalizeKey(ev);
+                            if (!k) return;
+                            held.add(k);
+                            recorded.add(k);
+                            keyBtn.textContent = `${DownloadModifiers.formatCombo(recorded)}...`;
+                        };
+
+                        const onKeyUp = (ev) => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            const k = DownloadModifiers.normalizeKey(ev);
+                            if (k) held.delete(k);
+                            if (held.size === 0 && recorded.size > 0) {
+                                finish(true);
+                            }
+                        };
+
+                        const onOutsidePointer = (ev) => {
+                            if (ev.target !== keyBtn) finish(false);
+                        };
+
+                        const onBlur = () => finish(false);
+
+                        stopActiveRecording = () => finish(false);
+                        window.addEventListener('keydown', onKeyDown, true);
+                        window.addEventListener('keyup', onKeyUp, true);
+                        window.addEventListener('pointerdown', onOutsidePointer, true);
+                        window.addEventListener('blur', onBlur);
+                    });
+
+                    const actions = document.createElement('div');
+                    actions.classList.add('modifierRuleActions');
+
+                    const upBtn = document.createElement('button');
+                    upBtn.type = 'button';
+                    upBtn.classList.add('modifierIconBtn');
+                    upBtn.textContent = '↑';
+                    upBtn.title = 'Move up (higher priority)';
+                    upBtn.disabled = idx === 0;
+                    upBtn.addEventListener('click', () => {
+                        if (idx <= 0) return;
+                        [currentRules[idx - 1], currentRules[idx]] = [currentRules[idx], currentRules[idx - 1]];
+                        commit();
+                        render(currentRules, true);
+                    });
+
+                    const downBtn = document.createElement('button');
+                    downBtn.type = 'button';
+                    downBtn.classList.add('modifierIconBtn');
+                    downBtn.textContent = '↓';
+                    downBtn.title = 'Move down (lower priority)';
+                    downBtn.disabled = idx === currentRules.length - 1;
+                    downBtn.addEventListener('click', () => {
+                        if (idx >= currentRules.length - 1) return;
+                        [currentRules[idx + 1], currentRules[idx]] = [currentRules[idx], currentRules[idx + 1]];
+                        commit();
+                        render(currentRules, true);
+                    });
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.classList.add('modifierIconBtn', 'modifierDeleteBtn');
+                    removeBtn.textContent = '✕';
+                    removeBtn.title = 'Delete modifier';
+                    removeBtn.addEventListener('click', () => {
+                        currentRules.splice(idx, 1);
+                        commit();
+                        render(currentRules, true);
+                    });
+
+                    actions.append(upBtn, downBtn, removeBtn);
+                    headerRow.append(keyBtn, actions);
+                    card.appendChild(headerRow);
+
+                    // Conflict / duplicate warnings
+                    const comboKey = rule.keys.join('+');
+                    const isDuplicate = comboKey.length > 0 && seenCombos.has(comboKey);
+                    if (comboKey.length > 0) seenCombos.add(comboKey);
+                    const twitterConflict = DownloadModifiers.getTwitterHotkeyConflict(rule.keys);
+
+                    if (isDuplicate || twitterConflict) {
+                        const warn = document.createElement('div');
+                        warn.classList.add('modifierConflictWarning');
+                        const msgs = [];
+                        if (isDuplicate) {
+                            msgs.push('Duplicate shortcut: an earlier rule with this combo will take priority.');
+                        }
+                        if (twitterConflict) {
+                            msgs.push(`Note: ${twitterConflict} is a built-in X/Twitter shortcut. Pair with Ctrl/Alt/Shift or pick another key to avoid triggering it while holding.`);
+                        }
+                        warn.textContent = `⚠️ ${msgs.join(' ')}`;
+                        card.appendChild(warn);
+                    }
+
+                    // Fields
+                    const fields = document.createElement('div');
+                    fields.classList.add('modifierRuleFields');
+
+                    // Relative save directory
+                    const dirRow = document.createElement('div');
+                    dirRow.classList.add('modifierFieldRow');
+                    const dirLabel = document.createElement('label');
+                    dirLabel.textContent = 'Save directory:';
+                    const dirInput = document.createElement('input');
+                    dirInput.type = 'text';
+                    dirInput.placeholder = 'Use default (or "/" for root)';
+                    dirInput.value = rule.save_directory;
+                    dirInput.addEventListener('change', () => {
+                        rule.save_directory = dirInput.value;
+                        commit();
+                    });
+                    dirRow.append(dirLabel, dirInput);
+
+                    // Save As prompt
+                    const promptRow = document.createElement('div');
+                    promptRow.classList.add('modifierFieldRow');
+                    const promptLabel = document.createElement('label');
+                    promptLabel.textContent = '"Save As" prompt:';
+                    const promptSelect = document.createElement('select');
+                    for (const [val, text] of [
+                        ['inherit', 'Use default'],
+                        ['browser', 'Follow browser setting'],
+                        ['off', "Don't prompt"],
+                        ['on', 'Prompt'],
+                    ]) {
+                        const opt = document.createElement('option');
+                        opt.value = val;
+                        opt.textContent = text;
+                        promptSelect.appendChild(opt);
+                    }
+                    promptSelect.value = rule.save_as_prompt;
+                    promptSelect.addEventListener('change', () => {
+                        rule.save_as_prompt = promptSelect.value;
+                        commit();
+                    });
+                    promptRow.append(promptLabel, promptSelect);
+
+                    // Download All toggle
+                    const allRow = document.createElement('label');
+                    allRow.classList.add('modifierCheckboxRow');
+                    const allCheck = document.createElement('input');
+                    allCheck.type = 'checkbox';
+                    allCheck.checked = rule.download_all;
+                    allCheck.addEventListener('change', () => {
+                        rule.download_all = allCheck.checked;
+                        commit();
+                    });
+                    const allText = document.createElement('span');
+                    allText.textContent = 'Download all media in tweet (skip picker)';
+                    allRow.append(allCheck, allText);
+
+                    fields.append(dirRow, promptRow, allRow);
+                    card.appendChild(fields);
+                    list.appendChild(card);
+                });
+
+                setSettingsPaneHeight?.();
+            };
+
+            addBtn.addEventListener('click', () => {
+                currentRules.push({
+                    keys: [],
+                    save_directory: '',
+                    save_as_prompt: 'inherit',
+                    download_all: false,
+                });
+                commit();
+                render(currentRules, true);
+                const lastKeyBtn = list.lastElementChild?.querySelector('.modifierKeyButton');
+                lastKeyBtn?.click();
+            });
+
+            outer.addEventListener('valueLoaded', () => {
+                render(Array.isArray(container.value) ? container.value : []);
+            });
+
+            return outer;
         }
     }
 

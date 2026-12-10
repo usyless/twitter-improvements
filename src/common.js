@@ -250,6 +250,186 @@
 
     globalThis.emptyFunction = () => {};
 
+    { // Shared download modifier key utilities
+        const MODIFIER_ORDER = ['Ctrl', 'Alt', 'Shift', 'Meta'];
+        const MODIFIER_MAP = {
+            ControlLeft: 'Ctrl', ControlRight: 'Ctrl', Control: 'Ctrl', Ctrl: 'Ctrl',
+            AltLeft: 'Alt', AltRight: 'Alt', Alt: 'Alt',
+            ShiftLeft: 'Shift', ShiftRight: 'Shift', Shift: 'Shift',
+            MetaLeft: 'Meta', MetaRight: 'Meta', Meta: 'Meta', OSLeft: 'Meta', OSRight: 'Meta',
+        };
+        const KEY_LABELS = {
+            Space: 'Space',
+            Backquote: '`',
+            Minus: '-',
+            Equal: '=',
+            BracketLeft: '[',
+            BracketRight: ']',
+            Backslash: '\\',
+            Semicolon: ';',
+            Quote: "'",
+            Comma: ',',
+            Period: '.',
+            Slash: '/',
+            ArrowUp: '↑',
+            ArrowDown: '↓',
+            ArrowLeft: '←',
+            ArrowRight: '→',
+            Escape: 'Esc',
+            Backspace: 'Backspace',
+            Delete: 'Del',
+            Insert: 'Ins',
+            PageUp: 'PgUp',
+            PageDown: 'PgDn',
+            CapsLock: 'CapsLock',
+            NumpadAdd: 'Num +',
+            NumpadSubtract: 'Num -',
+            NumpadMultiply: 'Num *',
+            NumpadDivide: 'Num /',
+            NumpadDecimal: 'Num .',
+            NumpadEnter: 'Num Enter',
+        };
+        const TWITTER_SINGLE_HOTKEYS = {
+            KeyJ: 'next post',
+            KeyK: 'previous post',
+            KeyG: 'navigation prefix',
+            KeyN: 'new post',
+            KeyL: 'like post',
+            KeyR: 'reply to post',
+            KeyT: 'repost',
+            KeyM: 'direct message / mute video',
+            KeyB: 'bookmark',
+            KeyU: 'mute account',
+            KeyX: 'block account',
+            KeyO: 'expand photo',
+            KeyI: 'open details',
+            KeyS: 'share post',
+            Slash: 'search (/)',
+            Period: 'load new posts (.)',
+            Space: 'scroll / pause video',
+            Enter: 'open post',
+            Escape: 'close dialog',
+            ArrowLeft: 'previous media / seek',
+            ArrowRight: 'next media / seek',
+        };
+
+        /**
+         * @param {KeyboardEvent | string} keyOrEvent
+         * @returns {string}
+         */
+        const normalizeKey = (keyOrEvent) => {
+            if (!keyOrEvent) return '';
+            const raw = (typeof keyOrEvent === 'string')
+                ? keyOrEvent
+                : (keyOrEvent.code || keyOrEvent.key || '');
+            if (!raw || raw === 'Unidentified') return '';
+            return MODIFIER_MAP[raw] ?? raw;
+        };
+
+        /**
+         * @param {Iterable<string>} keys
+         * @returns {string[]}
+         */
+        const normalizeCombo = (keys) => {
+            if (!keys) return [];
+            const seen = new Set();
+            for (const k of keys) {
+                const norm = normalizeKey(k);
+                if (norm) seen.add(norm);
+            }
+            const mods = [];
+            const rest = [];
+            for (const m of MODIFIER_ORDER) {
+                if (seen.has(m)) {
+                    mods.push(m);
+                    seen.delete(m);
+                }
+            }
+            for (const k of seen) rest.push(k);
+            rest.sort();
+            return mods.concat(rest);
+        };
+
+        /**
+         * @param {string} key
+         * @returns {string}
+         */
+        const formatKey = (key) => {
+            if (!key) return '';
+            if (MODIFIER_ORDER.includes(key)) return key;
+            if (Object.hasOwn(KEY_LABELS, key)) return KEY_LABELS[key];
+            if (key.startsWith('Key') && key.length === 4) return key.slice(3);
+            if (key.startsWith('Digit') && key.length === 6) return key.slice(5);
+            if (key.startsWith('Numpad') && key.length === 7) return `Num ${key.slice(6)}`;
+            return key;
+        };
+
+        /**
+         * @param {string[]} keys
+         * @returns {string}
+         */
+        const formatCombo = (keys) => normalizeCombo(keys).map(formatKey).join(' + ');
+
+        /**
+         * Returns a short description if the combo conflicts with a built-in X/Twitter hotkey, or null.
+         * @param {string[]} keys
+         * @returns {string | null}
+         */
+        const getTwitterHotkeyConflict = (keys) => {
+            const norm = normalizeCombo(keys);
+            if (norm.length === 1 && Object.hasOwn(TWITTER_SINGLE_HOTKEYS, norm[0])) {
+                return `${formatKey(norm[0])} (${TWITTER_SINGLE_HOTKEYS[norm[0]]})`;
+            }
+            if (norm.length === 2 && norm[0] === 'Shift' && norm[1] === 'Slash') {
+                return 'Shift + / (keyboard shortcuts modal)';
+            }
+            if (norm.length === 2 && norm[0] === 'Ctrl' && norm[1] === 'Enter') {
+                return 'Ctrl + Enter (submit post)';
+            }
+            return null;
+        };
+
+        /**
+         * Matches currently held keys against configured modifier rules.
+         * Prefers the most specific matching rule (most keys), tie-breaking by list order.
+         * @param {Iterable<string> | null | undefined} activeKeys
+         * @param {DownloadModifierRule[] | null | undefined} rules
+         * @returns {DownloadModifierRule | null}
+         */
+        const match = (activeKeys, rules) => {
+            if (!activeKeys || !Array.isArray(rules) || rules.length === 0) return null;
+            const held = new Set();
+            for (const k of activeKeys) {
+                const norm = normalizeKey(k);
+                if (norm) held.add(norm);
+            }
+            if (held.size === 0) return null;
+
+            let best = null;
+            let bestLen = 0;
+            for (const rule of rules) {
+                if (!rule || !Array.isArray(rule.keys) || rule.keys.length === 0) continue;
+                const combo = normalizeCombo(rule.keys);
+                if (combo.length <= bestLen) continue;
+                if (combo.every((k) => held.has(k))) {
+                    best = rule;
+                    bestLen = combo.length;
+                }
+            }
+            return best;
+        };
+
+        globalThis.DownloadModifiers = {
+            MODIFIER_ORDER,
+            normalizeKey,
+            normalizeCombo,
+            formatKey,
+            formatCombo,
+            getTwitterHotkeyConflict,
+            match,
+        };
+    }
+
     // updated in the native onMessageListener
     globalThis.GlobalLogging = {
         logInfo: (...a) => console.log(...a),
