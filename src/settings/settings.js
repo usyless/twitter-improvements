@@ -1520,6 +1520,12 @@
         }
     }
 
+    const SECTION_REGIONS = {
+        'Tweets': 'tweet-bottom',
+        'Left Sidebar': 'left',
+        'Right Sidebar': 'right',
+    };
+
     for (const category in options) {
         const cat = document.createElement('div'), pane = document.createElement('div');
         cat.textContent = pane.dataset.pane = cat.dataset.pane = category;
@@ -1530,6 +1536,34 @@
             if (section.length > 0) {
                 const h = document.createElement('h3');
                 h.textContent = section;
+                const region = SECTION_REGIONS[section];
+                if (region) {
+                    h.classList.add('hasRegionMini');
+                    const mini = document.createElement('span');
+                    mini.classList.add('regionMini');
+                    mini.setAttribute('aria-hidden', 'true');
+                    if (region === 'tweet-bottom') {
+                        mini.classList.add('tweetMini');
+                        const top = document.createElement('span');
+                        top.classList.add('tweetMiniTop');
+                        const line1 = document.createElement('span');
+                        line1.classList.add('tweetMiniLine');
+                        const line2 = document.createElement('span');
+                        line2.classList.add('tweetMiniLine', 'short');
+                        top.append(line1, line2);
+                        const bottom = document.createElement('span');
+                        bottom.classList.add('tweetMiniBottom');
+                        mini.append(top, bottom);
+                    } else {
+                        for (const col of ['left', 'center', 'right']) {
+                            const seg = document.createElement('span');
+                            seg.classList.add('regionCol', col);
+                            if (col === region) seg.classList.add('active');
+                            mini.appendChild(seg);
+                        }
+                    }
+                    h.appendChild(mini);
+                }
                 outer.appendChild(h);
             }
             for (const inner in opt[section]) outer.appendChild(create(opt[section][inner]));
