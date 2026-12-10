@@ -24,8 +24,14 @@
 /* New UI (xweb): prevent tweet action bar buttons from compressing and overlapping in narrow views */
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) {
     flex-wrap: wrap;
+    align-content: center;
     row-gap: 4px;
-    height: auto;
+}
+
+@container (max-width: 300px) {
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) {
+        height: auto;
+    }
 }
 
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) > div,
