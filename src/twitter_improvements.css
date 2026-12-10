@@ -28,10 +28,17 @@ body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download
     row-gap: 4px;
 }
 
-@container (max-width: 300px) {
-    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) {
-        height: auto;
-    }
+body:not(:has(#react-root)) article [role="group"][usy-wrapped]:has([usy-copy], [usy-download]) {
+    height: auto !important;
+    justify-content: flex-start !important;
+    column-gap: 6px;
+    row-gap: 2px;
+}
+
+body:not(:has(#react-root)) article [role="group"][usy-wrapped]:has([usy-copy], [usy-download]) .x-engagement-pill,
+body:not(:has(#react-root)) article [role="group"][usy-wrapped]:has([usy-copy], [usy-download]) .x-engagement-button {
+    height: 28px !important;
+    min-height: 28px !important;
 }
 
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) > div,
@@ -42,7 +49,8 @@ body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download
     flex-basis: auto !important;
 }
 
-body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill {
+body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill,
+body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-button {
     padding-inline: 4px !important;
     min-width: 28px;
 }

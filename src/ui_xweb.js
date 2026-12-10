@@ -121,6 +121,50 @@
             return clone;
         };
 
+        const observedActionBars = new WeakSet();
+
+        /**
+         * Detect whether an xweb action bar has wrapped onto multiple lines and toggle [usy-wrapped].
+         * @param {HTMLElement} bar
+         */
+        const updateActionBarWrap = (bar) => {
+            if (!bar?.isConnected) return;
+            let firstTop = null;
+            let wrapped = false;
+            for (const el of bar.querySelectorAll('button, a')) {
+                const rect = el.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) continue;
+                if (firstTop === null) {
+                    firstTop = rect.top;
+                } else if (Math.abs(rect.top - firstTop) > rect.height / 2) {
+                    wrapped = true;
+                    break;
+                }
+            }
+            bar.toggleAttribute('usy-wrapped', wrapped);
+        };
+
+        const actionBarResizeObserver = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                const bar = /** @type {HTMLElement} */ (entry.target);
+                if (!bar.isConnected) {
+                    actionBarResizeObserver.unobserve(bar);
+                    continue;
+                }
+                updateActionBarWrap(bar);
+            }
+        });
+
+        /** @param {HTMLElement | null} bar */
+        const observeActionBar = (bar) => {
+            if (!bar) return;
+            if (!observedActionBars.has(bar)) {
+                observedActionBars.add(bar);
+                actionBarResizeObserver.observe(bar);
+            }
+            updateActionBarWrap(bar);
+        };
+
         const XwebTweet = {
             /**
              * Find the tweet's own engagement bar (excluding quoted tweets).
@@ -306,6 +350,7 @@
                     const btn = createBarButton(anchor, PATHS.vx, XwebTweet.vxButtonCallback, 'usy-copy');
                     btn.TI_RESPECTIVE_ARTICLE = article;
                     anchor.after(btn);
+                    observeActionBar(bar);
 
                     const altAnchor = XwebTweet.secondaryAnchor(article);
                     if (altAnchor) {
@@ -347,6 +392,7 @@
                             button.setAttribute('ti-id-vague', id);
                         }
                         a.after(button);
+                        observeActionBar(bar);
 
                         const buttons = [button];
                         const altAnchor = XwebTweet.secondaryAnchor(article);
