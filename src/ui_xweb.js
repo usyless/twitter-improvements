@@ -81,6 +81,7 @@
             clone.removeAttribute('data-engagement-action');
             clone.removeAttribute('id');
             clone.removeAttribute('data-slot');
+            clone.removeAttribute('data-base-ui-tooltip-trigger');
             clone.removeAttribute('aria-haspopup');
             clone.removeAttribute('aria-expanded');
             clone.classList.add('usybuttonclickdiv', 'usy-xweb-btn');
@@ -473,7 +474,10 @@
 
                 let button;
                 resolveMediaIdentity(image).then(async ({ tweetId, index }) => {
-                    if (!image.isConnected) return;
+                    if (!image.isConnected) {
+                        image.removeAttribute('usy-media');
+                        return;
+                    }
                     // Ensure cache is populated via Relay store so clicking download works immediately
                     await getMedia(tweetId).catch(() => {});
 
@@ -514,16 +518,19 @@
 
                 let button;
                 resolveMediaIdentity(video).then(async ({ tweetId, index }) => {
-                    if (!video.isConnected) return;
+                    if (!video.isConnected) {
+                        video.removeAttribute('usy-media');
+                        return;
+                    }
                     const media = await getMedia(tweetId);
+                    if (!video.isConnected) {
+                        video.removeAttribute('usy-media');
+                        return;
+                    }
                     const exact = media?.[index - 1];
                     if (!exact) throw new Error(`No video media entry for ${tweetId}-${index}`);
 
                     const saveId = `${tweetId}-${index}`;
-                    const host = video.parentElement;
-                    if (!host) return;
-                    ensureRelativeParent(video);
-
                     const onVideoClick = (ev) => {
                         if (ev.type === 'click' && (!exact.url || exact.url.includes('.m3u8'))) {
                             logInfo('[xweb] Video has no direct MP4 URL (HLS only):', exact);
@@ -533,16 +540,59 @@
                         SharedImage.downloadButtonCallback(ev);
                     };
 
-                    button = SharedImage.genericButton(video, onVideoClick);
-                    button.classList.add('usy-xweb-media-btn', 'usy-xweb-video-btn');
-                    button.setAttribute('ti-id', saveId);
+                    const markButton = (btn) => {
+                        btn.setAttribute('ti-id', saveId);
+                        if (GlobalSettings.download_preferences.download_history_enabled) {
+                            GlobalBackground.download_history_has(saveId).then((saved) => {
+                                if (saved === true) Button.mark(btn);
+                                else Button.unmark(btn);
+                            });
+                        }
+                    };
 
-                    if (GlobalSettings.download_preferences.download_history_enabled) {
-                        GlobalBackground.download_history_has(saveId).then((saved) => {
-                            if (saved === true) Button.mark(button);
-                        });
+                    if (exact.isGif === true) {
+                        const host = video.parentElement;
+                        if (!host) return;
+                        ensureRelativeParent(video);
+                        button = SharedImage.genericButton(video, onVideoClick);
+                        button.classList.add('usy-xweb-media-btn', 'usy-xweb-video-btn');
+                        markButton(button);
+                        SharedImage.addThumbnailSupport(button);
+                        return;
                     }
-                    SharedImage.addThumbnailSupport(button);
+
+                    // <video>'s direct parent is the xweb player container holding both the video and its controls overlay
+                    const player = video.parentElement;
+                    if (!player) return;
+
+                    const injectInlineButton = () => {
+                        const settingsBtn = player.querySelector('button:has(svg[data-icon="icon-settings"])');
+                        if (!settingsBtn || player.querySelector('.usybuttonclickdiv[usy-media]')) return;
+                        const controlsRight = settingsBtn.parentElement;
+                        if (!controlsRight) return;
+
+                        button ??= createBarButton(settingsBtn, PATHS.download, onVideoClick, 'usy-media', onVideoClick);
+                        button.classList.add('usy-inline', 'usy-xweb-video-inline');
+                        markButton(button);
+                        (controlsRight.firstElementChild ?? settingsBtn).before(button);
+                    };
+
+                    const observerSettings = { childList: true, subtree: true };
+                    const observer = new MutationObserver(() => {
+                        observer.disconnect();
+                        injectInlineButton();
+                        if (video.isConnected) observer.observe(player, observerSettings);
+                    });
+
+                    injectInlineButton();
+                    observer.observe(player, observerSettings);
+
+                    const interval = setInterval(() => {
+                        if (!video.isConnected) {
+                            observer.disconnect();
+                            clearInterval(interval);
+                        }
+                    }, 1000);
                 }).catch((e) => {
                     logError('[xweb] Error during addVideoButton:', e);
                     video.removeAttribute('usy-media');

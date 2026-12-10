@@ -348,6 +348,16 @@ body {
         color: grey;
     }
 
+    &.usy-xweb-video-inline {
+        display: inline-flex;
+
+        svg {
+            width: 18px;
+            height: 18px;
+            color: inherit;
+        }
+    }
+
     button::before {
         transition: 0.3s;
         position: absolute;
