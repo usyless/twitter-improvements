@@ -579,6 +579,8 @@
             fullscreen.appendChild(thumb);
 
             thumb.classList.add('usyVideoPreview');
+            thumb.setAttribute('usy-media', '');
+            thumb.setAttribute('usy-noscroll', '');
             if (media.type === 'Video') {
                 thumb.autoplay = true;
                 thumb.muted = false;

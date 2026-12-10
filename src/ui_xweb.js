@@ -466,8 +466,8 @@
         const XwebImage = {
             /** @param {HTMLImageElement} image */
             addImageButton: (image) => {
-                // Skip tiny thumbnails / avatars / non-tweet images
-                if (image.closest('[data-avatar], .x-avatar')) return;
+                // Skip tiny thumbnails / avatars / non-tweet images / extension hover previews
+                if (image.closest('[data-avatar], .x-avatar, .usyNotificationOuter')) return;
                 logInfo('[xweb] Adding image button to:', image);
                 image.setAttribute('usy-media', '');
 
@@ -508,6 +508,7 @@
 
             /** @param {HTMLVideoElement} video */
             addVideoButton: (video) => {
+                if (video.closest('.usyNotificationOuter')) return;
                 logInfo('[xweb] Adding video button to:', video);
                 video.setAttribute('usy-media', '');
 
