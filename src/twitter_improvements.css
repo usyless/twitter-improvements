@@ -10,6 +10,21 @@
     color: var(--x-btn-brand, #1d9bf0);
 }
 
+/* Prevent tweet action bar buttons from compressing and overlapping in narrow views (e.g. enlarged photo sidebar) */
+[role="group"]:has([usy-copy], [usy-download]) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    height: auto;
+}
+
+[role="group"]:has([usy-copy], [usy-download]) > div,
+body:not(:has(#react-root)) [role="group"]:has([usy-copy], [usy-download]) [data-engagement-action],
+body:not(:has(#react-root)) [role="group"]:has([usy-copy], [usy-download]) [usy-copy],
+body:not(:has(#react-root)) [role="group"]:has([usy-copy], [usy-download]) [usy-download],
+body:not(:has(#react-root)) [role="group"]:has([usy-copy], [usy-download]) [usy-bookmark] {
+    flex-basis: auto !important;
+}
+
 .usy-xweb-media-btn {
     z-index: 20;
 }
