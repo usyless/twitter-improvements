@@ -480,19 +480,28 @@ const isEqualToDefault = (defVal, val) => {
     return false;
 }
 
+let migrationPromise = null;
+let settingsLoadSeq = 0;
+
 const Settings = { // Setting handling
     defaults: defaultSettings,
 
     getSettings: (() => {
         let settings_promise;
         return () => {
-            if (!settings_promise) settings_promise = Settings.loadSettings();
+            if (migrationPromise) return migrationPromise;
+            if (!settings_promise) settings_promise = Settings.loadSettings({ prune: false });
             return settings_promise;
         }
     })(),
 
-    loadSettings: () => new Promise(resolve => {
+    loadSettings: ({ prune = true } = {}) => new Promise(resolve => {
+        const seq = ++settingsLoadSeq;
         extension.storage.local.get().then((storage) => {
+            if (seq !== settingsLoadSeq) {
+                resolve();
+                return;
+            }
             let updateStorage = false;
             storage ||= {};
             const keysToDelete = [];
@@ -534,13 +543,15 @@ const Settings = { // Setting handling
                 }
             }
 
-            if (updateStorage) {
+            if (prune && updateStorage) {
                 extension.storage.onChanged.removeListener(onSettingsChangeListener);
                 Promise.allSettled([
                     extension.storage.local.remove(keysToDelete),
                     extension.storage.local.set(storage)
                 ]).then(() => {
-                    extension.storage.onChanged.addListener(onSettingsChangeListener);
+                    if (!migrationPromise && !extension.storage.onChanged.hasListener(onSettingsChangeListener)) {
+                        extension.storage.onChanged.addListener(onSettingsChangeListener);
+                    }
                     resolve();
                 });
             }
@@ -612,6 +623,9 @@ const getHistoryDB = (() => {
 
 const onSettingsChangeListener = (changes, namespace) => {
     if (namespace === 'local') {
+        const changedKeys = Object.keys(changes);
+        if (changedKeys.length === 0 || changedKeys.every((k) => k === 'tmp')) return;
+        if (migrationPromise) return;
         Settings.loadSettings().then(() => {
             const settings = {};
             for (const setting in defaultSettings) settings[setting] = Settings[setting];
@@ -693,15 +707,34 @@ extension.runtime.onConnect.addListener((port) => {
 });
 
 extension.runtime.onInstalled?.addListener((details) => {
+    if (details.reason === 'update' && details.previousVersion != null && details.previousVersion !== '0.0.0.1') {
+        extension.storage.onChanged.removeListener(onSettingsChangeListener);
+        const p = getHistoryDB()
+            .then(() => migrateSettings(details.previousVersion))
+            .catch((e) => console.error('Migration failed:', e))
+            .then(() => Settings.loadSettings({ prune: true }))
+            .finally(() => {
+                if (migrationPromise === p) migrationPromise = null;
+                if (!extension.storage.onChanged.hasListener(onSettingsChangeListener)) {
+                    extension.storage.onChanged.addListener(onSettingsChangeListener);
+                }
+            });
+        migrationPromise = p;
+        p.then(() => {
+            const settings = {};
+            for (const setting in defaultSettings) settings[setting] = Settings[setting];
+            send_to_all_tabs({type: 'settings_update', changes: {}, settings});
+            void setupContextMenus();
+            setIcon();
+        });
+        return;
+    }
+
     // updates it if needed
     getHistoryDB().then(() => {
         if (details.reason === 'install') void extension.tabs.create({url: extension.runtime.getURL('/settings/settings.html?installed=true')});
-        else if (details.reason === 'update' && details.previousVersion != null) {
-            if (details.previousVersion === '0.0.0.1') {
-                console.warn("Ignoring migrations due to dev version");
-            } else {
-                void migrateSettings(details.previousVersion);
-            }
+        else if (details.reason === 'update' && details.previousVersion === '0.0.0.1') {
+            console.warn("Ignoring migrations due to dev version");
         }
     });
 });
