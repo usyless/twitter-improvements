@@ -587,7 +587,7 @@
                 thumb.loop = true;
                 thumb.controls = false;
             }
-            thumb.style.display = 'none';
+            thumb.style.visibility = 'hidden';
 
             document.body.appendChild(fullscreen);
 
@@ -630,7 +630,11 @@
 
             fullscreen.usyCloseThumb = closeThumb;
 
-            thumb.addEventListener((media.type === 'Video') ? 'loadeddata' : 'load', () => {
+            thumb.addEventListener((media.type === 'Video') ? 'loadeddata' : 'load', async () => {
+                if (media.type !== 'Video' && typeof thumb.decode === 'function') {
+                    await thumb.decode().catch(() => {});
+                }
+                if (controller.signal.aborted || !fullscreen.isConnected) return;
                 if (!isAndroid && !Array.from(Helpers.allHoveringElements()).includes(eventElem)) {
                     closeThumb();
                     return;
@@ -647,7 +651,6 @@
                     thumb.style.setProperty('--usy-max-height', `${top}px`);
                 }
 
-                thumb.style.display = '';
                 const {width: thumbwidth} = thumb.getBoundingClientRect();
                 thumb.style.left = `${left + (width / 2) - (thumbwidth / 2)}px`;
 
@@ -667,6 +670,8 @@
                     thumb.style.bottom = '';
                     thumb.style.top = '0px';
                 }
+
+                thumb.style.visibility = '';
             }, { once: true, signal: controller.signal });
 
             thumb.addEventListener('error', closeThumb);
@@ -683,7 +688,8 @@
             } else {
                 if (media.type === 'Image') {
                     let baseUrl = media.url.split('?')[0];
-                    thumb.src = (document.querySelector(`[src^="${baseUrl}"]`)?.src)
+                    const embedded = document.querySelector(`img[src^="${baseUrl}"]:not(.usyVideoPreview)`);
+                    thumb.src = (embedded?.currentSrc || embedded?.src)
                         ?? ((customSearch) ? (baseUrl + customSearch) : (media.url.replaceAll('&name=orig', '&name=360x360')));
                 } else {
                     thumb.src = media.url_lowres ?? media.url;
@@ -703,6 +709,7 @@
                         let hoverTimeout;
                         const selected_media = media[(+index) - 1];
                         button.addEventListener('pointerenter', () => {
+                            clearTimeout(hoverTimeout);
                             if (timeout === 0) {
                                 Image.showThumbnail(button, selected_media);
                             } else {
@@ -1291,7 +1298,8 @@
                 let customSearch;
                 for (const m of choices) {
                     if (m.type === 'Image') {
-                        const url = document.querySelector(`[src^="${m.url.split('?')[0]}"]`)?.src;
+                        const embedded = document.querySelector(`img[src^="${m.url.split('?')[0]}"]:not(.usyVideoPreview)`);
+                        const url = embedded?.currentSrc || embedded?.src;
                         if (url) {
                             customSearch = '?' + url.split('?')[1];
                         }
@@ -1299,12 +1307,13 @@
                     }
                 }
                 for (const button of popup.querySelectorAll('.usyThumbnailDiv')) {
-                    const choice = choices[index];
+                    const currentIndex = index;
+                    const choice = choices[currentIndex];
                     const showThumbnail = () => {
-                        if (index !== lastIndex) {
+                        if (currentIndex !== lastIndex) {
                             closeThumbnail = Image.showThumbnail(popup, choice, {eventTarget: button, customSearch});
                         }
-                        lastIndex = index;
+                        lastIndex = currentIndex;
                     }
                     const pointerEvent = (e) => {
                         e.preventDefault();
