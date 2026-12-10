@@ -1,4 +1,4 @@
-.usybuttonclickdiv:active > div > button > div > div > div {
+#react-root .usybuttonclickdiv:active > div > button > div > div > div {
     background-color: rgba(29, 155, 240, 0.2);
 }
 
@@ -10,19 +10,40 @@
     color: var(--x-btn-brand, #1d9bf0);
 }
 
-/* Prevent tweet action bar buttons from compressing and overlapping in narrow views (e.g. enlarged photo sidebar) */
-article [role="group"]:has([usy-copy], [usy-download]) {
+/* Old UI: prevent tweet action bar buttons from compressing and overlapping in narrow views */
+#react-root article [role="group"]:has(> [usy-copy], > [usy-download]) {
     flex-wrap: wrap;
     align-content: center;
     row-gap: 4px;
 }
 
-#react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div,
+#react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div {
+    flex-basis: auto !important;
+}
+
+/* New UI (xweb): prevent tweet action bar buttons from compressing and overlapping in narrow views */
+body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    height: auto;
+}
+
+body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) > div,
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [data-engagement-action],
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-copy],
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-download],
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-bookmark] {
     flex-basis: auto !important;
+}
+
+body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill {
+    padding-inline: 4px !important;
+    min-width: 28px;
+}
+
+body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-9,
+body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-10 {
+    width: 28px !important;
 }
 
 .usy-xweb-media-btn {
