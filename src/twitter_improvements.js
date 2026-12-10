@@ -952,6 +952,13 @@
             for (const attr of ['usy', 'usy-bookmarked', 'usy-download', 'usy-media', 'usy-noscroll']) {
                 for (const e of document.querySelectorAll(`[${attr}]`)) e.removeAttribute(attr);
             }
+            for (const e of document.querySelectorAll('[usy-profile-url-media-adjusted]')) {
+                if (e.dataset.usyOrigHref) e.setAttribute('href', e.dataset.usyOrigHref);
+                e.removeAttribute('usy-profile-url-media-adjusted');
+            }
+            for (const e of document.querySelectorAll('[usy-profile-url-media]')) {
+                e.removeAttribute('usy-profile-url-media');
+            }
         },
 
         /**
@@ -1528,8 +1535,10 @@
             if ((Helpers.countChar(href, '/') === 1) &&
                 (link.role !== 'tab') &&
                 !Helpers.builtInPaths.has(href)) {
-                if (link.href.endsWith('/')) link.href += 'media';
-                else link.href += '/media';
+                const suffix = GlobalSettings.listeners.replace_user_urls_with_media_type || 'media';
+                link.dataset.usyOrigHref = href;
+                if (link.href.endsWith('/')) link.href += suffix;
+                else link.href += `/${suffix}`;
                 link.setAttribute('usy-profile-url-media-adjusted', '');
             }
         },

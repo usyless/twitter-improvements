@@ -530,6 +530,21 @@
                     description: "Navigate directly to user media pages when clicking profile URL's"
                 },
                 {
+                    name: 'replace_user_urls_with_media_type',
+                    category: 'listeners',
+                    description: 'Media tab to navigate to',
+                    type: 'choice',
+                    choices: [
+                        {name: 'Videos', type: 'media'},
+                        {name: 'Images', type: 'media?filter=photo'},
+                        {name: 'Livestreams', type: 'media?filter=live'}
+                    ],
+                    dependsUpon: [{
+                        id: 'replace_user_urls_with_media',
+                        values: [true]
+                    }]
+                },
+                {
                     name: 'more_media_icon_visible',
                     category: 'style',
                     description: 'Make the "more media" icon on the media pages of user profiles stand out more'
