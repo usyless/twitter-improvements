@@ -125,7 +125,8 @@
             '#react-root div[aria-label="Home timeline"] > div:not(:last-child):has(> div > div[data-testid^="UserAvatar-Container"])',
             '#react-root div[aria-label="Home timeline"] > div:not(:last-child):has(> div > div[data-testid^="UserAvatar-Container"]) + div',
             // xweb
-            'body:not(:has(#react-root)) main > div > [data-media-upload-dropzone]:has(> form)'
+            'body:not(:has(#react-root)) main [data-media-upload-dropzone]:has(> form)',
+            'body:not(:has(#react-root)) article [data-media-upload-dropzone]:has(> form)'
         ], st: HideType.DISPLAY},
         hide_sidebar_footer: {s: [
             '#react-root div:has(> [aria-label="Footer"])',
