@@ -49,7 +49,7 @@
 }
 
 @container (max-width: 280px) {
-    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div svg {
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div svg[viewBox="0 0 24 24"] {
         width: 17px !important;
         height: 17px !important;
     }
