@@ -1078,6 +1078,7 @@
                         quickPicks.addEventListener('pointerdown', (e) => {
                             const btn = e.target.closest('button.tweetPreviewBtn');
                             if (btn) {
+                                e.preventDefault();
                                 dragged = btn;
                                 const box = dragged.getBoundingClientRect();
                                 yOffset = e.clientY - box.top;
@@ -1093,7 +1094,7 @@
 
                                 dragged.classList.add('dragging');
 
-                                window.addEventListener('pointermove', moveEvent);
+                                window.addEventListener('pointermove', moveEvent, {passive: false});
                                 window.addEventListener('pointerup', upEvent, {once: true});
                                 window.addEventListener('pointercancel', upEvent, {once: true});
                             }

@@ -515,7 +515,7 @@ body {
             }
         }
 
-        .draggableWrapper *{
+        .draggableWrapper, .draggableWrapper * {
             cursor: grab;
             touch-action: none;
         }
@@ -754,16 +754,19 @@ button {
     }
 }
 
-.dragging {
-    visibility: hidden;
-    transition: visibility 0s;
+.dragging, .dragging * {
+    visibility: hidden !important;
+    transition: none !important;
+}
+
+.draggingClone, .draggingClone * {
+    transition: none !important;
 }
 
 .draggingClone {
     position: fixed;
     z-index: 1000;
     pointer-events: none;
-    transition: 0s;
     touch-action: none;
 }
 
