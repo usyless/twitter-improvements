@@ -377,29 +377,39 @@
         };
 
         const getTweetRecord = (source, tweetId) => {
+            const idStr = String(tweetId);
             let record = null;
             try {
-                record = source.get(btoa(`Tweet:${tweetId}`));
+                record = source.get(btoa(`Tweet:${idStr}`));
             } catch {}
-            if (record?.__typename === 'Tweet' && String(record.rest_id) === String(tweetId)) return record;
+            if (record?.__typename === 'Tweet' && String(record.rest_id) === idStr) return record;
 
-            if (!indexed && typeof source.getRecordIDs === 'function') {
-                for (const key of source.getRecordIDs()) {
-                    const r = source.get(key);
+            const resultsRec = source.get(`TweetResults:${idStr}`);
+            if (resultsRec) {
+                const res = at(source, resultsRec, 'result');
+                const unwrapped = res ? (at(source, res, 'tweet') || res) : null;
+                if (unwrapped?.__typename === 'Tweet' && String(unwrapped.rest_id) === idStr) return unwrapped;
+            }
+
+            let key = tweetKeyIndex.get(idStr);
+            if (!key && typeof source.getRecordIDs === 'function') {
+                for (const k of source.getRecordIDs()) {
+                    const r = source.get(k);
                     if (r?.__typename === 'Tweet' && r.rest_id) {
-                        tweetKeyIndex.set(String(r.rest_id), key);
+                        tweetKeyIndex.set(String(r.rest_id), k);
                     }
                 }
                 indexed = true;
+                key = tweetKeyIndex.get(idStr);
             }
-            const key = tweetKeyIndex.get(String(tweetId));
             return key ? source.get(key) : null;
         };
 
         const extractMediaEntities = (source, tweet) => {
             const rawList = at(source, tweet, 'media_entities2')
                 || at(source, tweet, 'media_entities')
-                || at(source, tweet, 'legacy', 'extended_entities', 'media');
+                || at(source, tweet, 'legacy', 'extended_entities', 'media')
+                || at(source, tweet, 'legacy', 'entities', 'media');
             if (!Array.isArray(rawList) || rawList.length === 0) return null;
 
             return rawList.map((entity) => {
@@ -501,14 +511,31 @@
         return { readTweet };
     })();
 
-    window.addEventListener('ti-request-tweet-data', (e) => {
+    const pendingRelayRetries = new Set();
+    const RELAY_RETRY_DELAYS = [100, 250, 500, 1000, 2000, 3000];
+
+    const requestRelayWithRetry = (tweetId, attempt = 0) => {
         try {
-            const tweetId = typeof e.detail === 'string' ? e.detail : null;
-            if (!tweetId) return;
             const data = RelayReader.readTweet(tweetId);
-            if (data) postNewData(data);
+            if (data) {
+                pendingRelayRetries.delete(tweetId);
+                postNewData(data);
+                return;
+            }
         } catch (err) {
             console.error('[TI RelayReader] Error reading tweet:', err);
         }
+        if (attempt < RELAY_RETRY_DELAYS.length) {
+            setTimeout(() => requestRelayWithRetry(tweetId, attempt + 1), RELAY_RETRY_DELAYS[attempt]);
+        } else {
+            pendingRelayRetries.delete(tweetId);
+        }
+    };
+
+    window.addEventListener('ti-request-tweet-data', (e) => {
+        const tweetId = typeof e.detail === 'string' ? e.detail : null;
+        if (!tweetId || pendingRelayRetries.has(tweetId)) return;
+        pendingRelayRetries.add(tweetId);
+        requestRelayWithRetry(tweetId, 0);
     });
 })();

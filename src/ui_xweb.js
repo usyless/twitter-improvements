@@ -330,7 +330,8 @@
                     article.setAttribute('usy-download', '');
 
                     getMedia(id).then((media) => {
-                        if (!media?.length) return;
+                        if (!media?.length || !article.isConnected) return;
+                        article.setAttribute('usy-has-media', '');
                         const bar = XwebTweet.actionBar(article);
                         if (!bar || bar.querySelector('.usybuttonclickdiv[usy-download]')) return;
 
@@ -367,9 +368,15 @@
                             });
                         }
                     }).catch(() => {
-                        // Tweet has no media or Relay didn't have it yet; leave attribute if no media
-                        if (!article.querySelector('img[src*="pbs.twimg.com/media/"], video')) return;
+                        // Tweet has no media or Relay didn't have it yet; retry if media elements exist
+                        if (!article.isConnected) return;
+                        if (!article.querySelector('img[src*="pbs.twimg.com/media/"], img[src*="pbs.twimg.com/card_img/"], video')) return;
                         article.removeAttribute('usy-download');
+                        setTimeout(() => {
+                            if (article.isConnected && !article.hasAttribute('usy-download')) {
+                                XwebTweet.addDownloadButton(article);
+                            }
+                        }, 500);
                     });
                 } catch (e) {
                     logError('[xweb] Error during addDownloadButton:', e);
@@ -603,8 +610,20 @@
 
         /** @type {Record<string, [string, function(HTMLElement): *, ((url: string) => boolean)?][]>} */
         const callbackMappings = {
-            vx_button: [['article:not([usy])', XwebTweet.addVXButton]],
-            inline_download_button: [['article:not([usy-download])', XwebTweet.addDownloadButton]],
+            vx_button: [
+                ['article:not([usy])', XwebTweet.addVXButton],
+                ['article[usy] [role="group"]:not(:has([usy-copy]))', (group) => {
+                    const article = group.closest('article');
+                    if (article && XwebTweet.actionBar(article) === group) XwebTweet.addVXButton(article);
+                }]
+            ],
+            inline_download_button: [
+                ['article:not([usy-download])', XwebTweet.addDownloadButton],
+                ['article[usy-has-media] [role="group"]:not(:has([usy-download]))', (group) => {
+                    const article = group.closest('article');
+                    if (article && XwebTweet.actionBar(article) === group) XwebTweet.addDownloadButton(article);
+                }]
+            ],
             bookmark_on_photo_page: [['article:not([usy-bookmarked])', XwebTweet.copyBookmarkButton]],
             media_download_button: [
                 [`img[src^="https://pbs.twimg.com/media/"]:not([usy-media]),

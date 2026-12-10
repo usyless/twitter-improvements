@@ -93,6 +93,7 @@
         for (const [parentId, quotedId] of data.quotes) QuotesCache.set(parentId, quotedId);
         for (const [twitURL, origURL] of data.urls) UrlCache.set(twitURL, origURL);
     };
+    globalThis.ti_flush_intercepted?.();
 
     let ACCENT_COLOUR;
 
@@ -964,7 +965,7 @@
 
         resetAll: () => {
             for (const e of document.querySelectorAll('.usybuttonclickdiv,.usyScrollToTopButton')) e.remove();
-            for (const attr of ['usy', 'usy-bookmarked', 'usy-download', 'usy-media', 'usy-noscroll']) {
+            for (const attr of ['usy', 'usy-bookmarked', 'usy-download', 'usy-has-media', 'usy-media', 'usy-noscroll']) {
                 for (const e of document.querySelectorAll(`[${attr}]`)) e.removeAttribute(attr);
             }
             for (const e of document.querySelectorAll('[usy-profile-url-media-adjusted]')) {

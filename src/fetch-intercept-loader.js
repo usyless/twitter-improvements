@@ -5,14 +5,19 @@
     (document.head || document.documentElement).appendChild(script);
 
     const queue = [];
+    const flushQueue = () => {
+        if (globalThis.ti_on_intercepted && queue.length > 0) {
+            const items = queue.splice(0, queue.length);
+            for (const data of items) globalThis.ti_on_intercepted(data);
+        }
+    };
+    globalThis.ti_flush_intercepted = flushQueue;
+
     const initialListener = (e) => {
         e.stopPropagation();
         if (e.detail) {
             if (globalThis.ti_on_intercepted) {
-                if (queue.length > 0) {
-                    for (const data of queue) globalThis.ti_on_intercepted(data);
-                    queue.length = 0;
-                }
+                flushQueue();
                 window.removeEventListener('ti-window-twt-data', initialListener, { capture: true });
             } else {
                 queue.push(JSON.parse(e.detail));
