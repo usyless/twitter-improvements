@@ -535,8 +535,8 @@
                     description: 'Media tab to navigate to',
                     type: 'choice',
                     choices: [
-                        {name: 'Videos', type: 'media'},
                         {name: 'Images', type: 'media?filter=photo'},
+                        {name: 'Videos', type: 'media'},
                         {name: 'Livestreams', type: 'media?filter=live'}
                     ],
                     dependsUpon: [{

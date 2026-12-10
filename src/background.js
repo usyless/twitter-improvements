@@ -150,7 +150,7 @@ const defaultSettings = {
             validate: CONSTRAINTS.BOOLEAN
         },
         replace_user_urls_with_media_type: {
-            default: 'media',
+            default: 'media?filter=photo',
             validate: CONSTRAINTS.VALUES('media', 'media?filter=photo', 'media?filter=live')
         },
         scroll_to_top_button: {

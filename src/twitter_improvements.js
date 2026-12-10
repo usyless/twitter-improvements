@@ -1535,7 +1535,7 @@
             if ((Helpers.countChar(href, '/') === 1) &&
                 (link.role !== 'tab') &&
                 !Helpers.builtInPaths.has(href)) {
-                const suffix = GlobalSettings.listeners.replace_user_urls_with_media_type || 'media';
+                const suffix = GlobalSettings.listeners.replace_user_urls_with_media_type || 'media?filter=photo';
                 link.dataset.usyOrigHref = href;
                 if (link.href.endsWith('/')) link.href += suffix;
                 else link.href += `/${suffix}`;
