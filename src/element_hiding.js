@@ -211,7 +211,11 @@
             const s = document.querySelector('[usyStyle]') || document.createElement('style');
             s.setAttribute('usyStyle', '');
             s.textContent = style;
-            if (!s.isConnected) document.head.appendChild(s);
+            if (!s.isConnected) (document.head || document.documentElement).appendChild(s);
+            try { localStorage.setItem('ti_usy_style', style); } catch {}
+        } else {
+            document.querySelector('[usyStyle]')?.remove();
+            try { localStorage.removeItem('ti_usy_style'); } catch {}
         }
     };
 

@@ -1,4 +1,15 @@
 (() => {
+    // Apply cached element-hiding & button-ordering CSS at document_start to prevent SSR layout flash/delay
+    try {
+        const cachedStyle = localStorage.getItem('ti_usy_style');
+        if (cachedStyle && !document.querySelector('[usyStyle]')) {
+            const s = document.createElement('style');
+            s.setAttribute('usyStyle', '');
+            s.textContent = cachedStyle;
+            (document.head || document.documentElement).appendChild(s);
+        }
+    } catch {}
+
     const script = document.createElement('script');
     script.onload = () => script.remove();
     script.src = chrome.runtime.getURL('/fetch-intercept.js');
