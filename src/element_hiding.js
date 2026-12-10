@@ -25,26 +25,27 @@
         hide_chat: {s: [
             'a[href="/i/chat"]',
             `${XWEB_MOBILE_NAV_ITEMS}:has(> a[href="/i/chat"])`,
-            'body:not(:has(#react-root)) [data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-chat"])'
+            `${XWEB} [data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-chat"])`
         ], st: HideType.DISPLAY},
         hide_grok: {s: [
             'a[href="/i/grok"]',
             `${XWEB_MOBILE_NAV_ITEMS}:has(> a[href="/i/grok"])`,
-            'button[aria-label="Grok actions"]',
-            'div:has(> div[data-testid^="followups_"] + nav > div > div[data-testid="ScrollSnap-SwipeableList"])',
-            'button[aria-label="Enhance your post with Grok"]',
-            'button[aria-label="Profile Summary"]',
-            'div.css-175oi2r.r-1777fci.r-1wzrnnt',
-            'div[data-testid="GrokDrawer"]',
             'a[href^="/i/imagine"]',
             'a[href^="https://grok.com/imagine"]',
             'a[href^="/i/grok-redirect"]',
-            'div.css-g5y9jx.r-1777fci.r-1wzrnnt:has(> button)',
-            '[data-testid=toolBar] [role=presentation]:has(> div > div > button[data-testid=grokImgGen])',
+            // old UI
+            '#react-root button[aria-label="Grok actions"]',
+            '#react-root div:has(> div[data-testid^="followups_"] + nav > div > div[data-testid="ScrollSnap-SwipeableList"])',
+            '#react-root button[aria-label="Enhance your post with Grok"]',
+            '#react-root button[aria-label="Profile Summary"]',
+            '#react-root div.css-175oi2r.r-1777fci.r-1wzrnnt',
+            '#react-root div[data-testid="GrokDrawer"]',
+            '#react-root div.css-g5y9jx.r-1777fci.r-1wzrnnt:has(> button)',
+            '#react-root [data-testid=toolBar] [role=presentation]:has(> div > div > button[data-testid=grokImgGen])',
             // xweb
-            'body:not(:has(#react-root)) button:has([data-icon="icon-logo-grok"])',
-            'body:not(:has(#react-root)) [data-slot="xds-dock"] > [data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-logo-grok"])',
-            'body:not(:has(#react-root)) a[data-slot="xds-button"][href^="https://grok.com/imagine"]'
+            `${XWEB} button:has([data-icon="icon-logo-grok"])`,
+            `${XWEB} [data-slot="xds-dock"] > [data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] [data-icon="icon-logo-grok"])`,
+            `${XWEB} a[data-slot="xds-button"][href^="https://grok.com/imagine"]`
         ], st: HideType.DISPLAY},
         hide_jobs: {s: ['a[href="/jobs"]'], st: HideType.DISPLAY},
         hide_lists: {s: ['a[href$="/lists"]'], st: HideType.DISPLAY},
@@ -53,24 +54,25 @@
         hide_calls: {s: ['a[href="/i/calls"]'], st: HideType.DISPLAY},
         hide_money: {s: [
             'a[href="/i/money"]',
-            'button[data-testid="ownProfilePaymentsButton"]',
+            '#react-root button[data-testid="ownProfilePaymentsButton"]',
             // xweb
-            'body:not(:has(#react-root)) main a[href^="/i/money/pay"]',
-            'body:not(:has(#react-root)) button[data-slot="xds-button"]:has(svg[data-icon="icon-xmoney"])'
+            `${XWEB} main a[href^="/i/money/pay"]`,
+            `${XWEB} button[data-slot="xds-button"]:has(svg[data-icon="icon-xmoney"])`
         ], st: HideType.DISPLAY},
         hide_premium: {s: [
             'a[href="/i/premium_sign_up"]',
             'a[href^="/i/premium_sign_up"]',
-            'aside[aria-label*="Premium"]',
-            'div:has(> * > aside[aria-label*="Premium"])',
-            'div:has(> * > aside[aria-label="Ending today!"])',
-            'div:has(> div > div[data-testid="super-upsell-UpsellCardRenderProperties"])',
             'a[href^="/i/premium-business"]',
+            // old UI
+            '#react-root aside[aria-label*="Premium"]',
+            '#react-root div:has(> * > aside[aria-label*="Premium"])',
+            '#react-root div:has(> * > aside[aria-label="Ending today!"])',
+            '#react-root div:has(> div > div[data-testid="super-upsell-UpsellCardRenderProperties"])',
             // xweb
             `${XWEB_SIDEBAR_CONTENTS} > :is(section, [role="complementary"]):has(a[href^="/i/premium_sign_up"])`,
-            'body:not(:has(#react-root)) [data-slot="xds-callout"]:has(a[href^="/i/premium_sign_up"])',
-            'body:not(:has(#react-root)) .mx-4.my-3:has([data-slot="xds-callout"] a[href^="/i/premium_sign_up"])',
-            'body:not(:has(#react-root)) article .bg-secondary:has(a[href="/i/account_analytics"])'
+            `${XWEB} [data-slot="xds-callout"]:has(a[href^="/i/premium_sign_up"])`,
+            `${XWEB} .mx-4.my-3:has([data-slot="xds-callout"] a[href^="/i/premium_sign_up"])`,
+            `${XWEB} article .bg-secondary:has(a[href="/i/account_analytics"])`
         ], st: HideType.DISPLAY},
         hide_verified_orgs: {s: ['a[href="/i/verified-orgs-signup"]'], st: HideType.DISPLAY},
         hide_ads_button: {s: ['a[href*="https://ads.x.com"]'], st: HideType.DISPLAY},
@@ -95,7 +97,7 @@
             '#react-root [aria-label="Timeline: Your Home Timeline"] div:has(> div > div > button[data-testid="UserCell"]:not([aria-label^="Switch to @"]))',
             '#react-root [aria-label="Timeline: Your Home Timeline"] div:has(> div > div > a[href^="/i/connect_people"])',
             '#react-root [aria-label="Timeline: Your Home Timeline"] div:has(> div > div > a[href^="/i/connect_people"]) + div',
-            '[data-testid="whoToFollowSspAd"]',
+            '#react-root [data-testid="whoToFollowSspAd"]',
             // xweb
             `${XWEB_SIDEBAR_SECTIONS}:has([data-who-to-follow])`
         ], st: HideType.DISPLAY},
@@ -109,8 +111,8 @@
         hide_post_button: {s: [
             '#react-root div:has(> a[href="/compose/post"]):not([data-testid="Dropdown"])',
             // xweb
-            'body:not(:has(#react-root)) #sidebar-compose-post',
-            'body:not(:has(#react-root)) button[data-compose-fab="true"]'
+            `${XWEB} #sidebar-compose-post`,
+            `${XWEB} button[data-compose-fab="true"]`
         ], st: HideType.DISPLAY},
         hide_creator_studio: {s: ['a[href="/i/jf/creators/studio"]'], st: HideType.DISPLAY},
         hide_follower_requests: {s: ['a[href="/follower_requests"]'], st: HideType.DISPLAY},
@@ -118,27 +120,27 @@
             '#react-root div:has(> [data-testid="placementTracking"] > [aria-label^="Space,"])',
             '#react-root div:has(> [data-testid="placementTracking"] > [aria-label^="Broadcast, "])',
             // xweb
-            'body:not(:has(#react-root)) section:has(> [data-fleetline-rows])'
+            `${XWEB} section:has(> [data-fleetline-rows])`
         ], st: HideType.DISPLAY},
         hide_post_reply_sections: {s: [
             '#react-root div:has(> div > div[role="progressbar"] + div > div > div > div > div > div > div[data-testid^="UserAvatar-Container"])',
             '#react-root div[aria-label="Home timeline"] > div:not(:last-child):has(> div > div[data-testid^="UserAvatar-Container"])',
             '#react-root div[aria-label="Home timeline"] > div:not(:last-child):has(> div > div[data-testid^="UserAvatar-Container"]) + div',
             // xweb
-            'body:not(:has(#react-root)) main [data-media-upload-dropzone]:has(> form)',
-            'body:not(:has(#react-root)) article [data-media-upload-dropzone]:has(> form)'
+            `${XWEB} main [data-media-upload-dropzone]:has(> form)`,
+            `${XWEB} article [data-media-upload-dropzone]:has(> form)`
         ], st: HideType.DISPLAY},
         hide_sidebar_footer: {s: [
             '#react-root div:has(> [aria-label="Footer"])',
-            'body:not(:has(#react-root)) [aria-label="Footer"]',
-            'body:not(:has(#react-root)) main + aside footer',
-            'body:not(:has(#react-root)) main + aside nav:has(a[href*="/tos"], a[href*="/privacy"])'
+            `${XWEB} [aria-label="Footer"]`,
+            `${XWEB} main + aside footer`,
+            `${XWEB} main + aside nav:has(a[href*="/tos"], a[href*="/privacy"])`
         ], st: HideType.DISPLAY},
         hide_subscribe_buttons: {s: [
             '#react-root div[style]:has(> button[aria-label^="Subscribe to "])',
             '#react-root button[aria-label^="Subscribe to "]',
             // xweb
-            'body:not(:has(#react-root)) a[href$="/creator-subscriptions/subscribe"]'
+            `${XWEB} a[href$="/creator-subscriptions/subscribe"]`
         ], st: HideType.ONE_WIDTH},
 
         hide_tweet_view_count: {s: CommonSelectors.views, st: HideType.VISIBILITY},
@@ -154,19 +156,19 @@
             // the probable spam element is either the expanded one or the button
             // these selectors are veery jank
             {s: [
-                'div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div)',
-                'div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div) ~ *'
+                '#react-root div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div)',
+                '#react-root div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div) ~ *'
                 ], st: HideType.DISPLAY},
             {s: [
-                'div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div) ~ div[data-testid="cellInnerDiv"]:has(> div > div > div > h2, > div > div > button)',
-                'div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div) ~ div[data-testid="cellInnerDiv"]:has(> div > div > div > h2, > div > div > button) ~ *'
+                '#react-root div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div) ~ div[data-testid="cellInnerDiv"]:has(> div > div > div > h2, > div > div > button)',
+                '#react-root div[data-testid="cellInnerDiv"]:has(> div > div > div > h2 + div) ~ div[data-testid="cellInnerDiv"]:has(> div > div > div > h2, > div > div > button) ~ *'
                 ], st: HideType.UNSET_DISPLAY}
         ],
 
         more_media_icon_visible: {
             s: [
-                'a[href$="/photo/1"] > div + svg',
-                'a[href$="/video/1"] > div + svg',
+                '#react-root a[href$="/photo/1"] > div + svg',
+                '#react-root a[href$="/video/1"] > div + svg',
                 `${XWEB} a[href$="/photo/1"] svg[data-icon="icon-layers-fill"]`,
                 `${XWEB} a[href$="/video/1"] svg[data-icon="icon-layers-fill"]`
             ],
