@@ -125,6 +125,10 @@ const defaultSettings = {
         performance_mode: {
             default: false,
             validate: CONSTRAINTS.BOOLEAN
+        },
+        settings_background_effect: {
+            default: true,
+            validate: CONSTRAINTS.BOOLEAN
         }
     },
 

@@ -18,12 +18,39 @@ body {
 }
 
 .wrapper {
+    position: relative;
+    z-index: 1;
     display: flex;
     justify-content: center;
     align-items: center;
     flex-direction: column;
     padding: 15px;
     max-width: 850px;
+}
+
+#bg-logo-layer {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 400ms ease-in-out;
+}
+
+#bg-logo-layer.enabled {
+    opacity: 1;
+}
+
+#bg-logo-layer .bg-logo-item {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transition: none;
+    will-change: transform;
+    transform-style: preserve-3d;
+    user-select: none;
+    pointer-events: none;
 }
 
 #settings {

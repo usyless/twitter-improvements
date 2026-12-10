@@ -579,6 +579,11 @@
                     description: 'Performance mode: throttle UI updates (Makes custom elements pop in - not recommended unless you notice a severe performance hit from this extension)'
                 },
                 {
+                    name: 'settings_background_effect',
+                    category: 'setting',
+                    description: 'Enable animated logo background on the settings page'
+                },
+                {
                     type: 'break'
                 },
                 {
