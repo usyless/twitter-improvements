@@ -964,7 +964,7 @@
 
         resetAll: () => {
             for (const e of document.querySelectorAll('.usybuttonclickdiv,.usyScrollToTopButton')) e.remove();
-            for (const attr of ['usy', 'usy-bookmarked', 'usy-download', 'usy-media', 'usy-noscroll', 'usy-wrapped']) {
+            for (const attr of ['usy', 'usy-bookmarked', 'usy-download', 'usy-media', 'usy-noscroll']) {
                 for (const e of document.querySelectorAll(`[${attr}]`)) e.removeAttribute(attr);
             }
             for (const e of document.querySelectorAll('[usy-profile-url-media-adjusted]')) {

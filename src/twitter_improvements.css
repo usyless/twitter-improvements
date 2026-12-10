@@ -10,35 +10,63 @@
     color: var(--x-btn-brand, #1d9bf0);
 }
 
-/* Old UI: prevent tweet action bar buttons from compressing and overlapping in narrow views */
+/* Old UI: keep tweet action bar buttons on a single line without overlapping in narrow views */
 #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) {
-    flex-wrap: wrap;
-    align-content: center;
-    row-gap: 4px;
+    container-type: inline-size;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    column-gap: 2px;
 }
 
 #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div {
-    flex-basis: auto !important;
+    flex: 0 1 auto !important;
+    min-width: 0;
 }
 
-/* New UI (xweb): prevent tweet action bar buttons from compressing and overlapping in narrow views */
+#react-root article [role="group"]:has(> [usy-copy], > [usy-download]) [data-testid="app-text-transition-container"] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@container (max-width: 340px) {
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div button,
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div a {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div span:has(> [data-testid="app-text-transition-container"]) {
+        padding-inline: 2px !important;
+    }
+
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div span:has(> [data-testid="app-text-transition-container"]:empty) {
+        padding-inline: 0 !important;
+    }
+
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) [data-testid="app-text-transition-container"] {
+        font-size: 12px !important;
+    }
+}
+
+@container (max-width: 280px) {
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) > div svg {
+        width: 17px !important;
+        height: 17px !important;
+    }
+
+    #react-root article [role="group"]:has(> [usy-copy], > [usy-download]) [data-testid="app-text-transition-container"] {
+        font-size: 11px !important;
+    }
+}
+
+/* New UI (xweb): keep tweet action bar buttons on a single line without overlapping in narrow views */
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) {
-    flex-wrap: wrap;
-    align-content: center;
-    row-gap: 4px;
-}
-
-body:not(:has(#react-root)) article [role="group"][usy-wrapped]:has([usy-copy], [usy-download]) {
-    height: auto !important;
-    justify-content: flex-start !important;
-    column-gap: 6px;
-    row-gap: 2px;
-}
-
-body:not(:has(#react-root)) article [role="group"][usy-wrapped]:has([usy-copy], [usy-download]) .x-engagement-pill,
-body:not(:has(#react-root)) article [role="group"][usy-wrapped]:has([usy-copy], [usy-download]) .x-engagement-button {
-    height: 28px !important;
-    min-height: 28px !important;
+    container-type: inline-size;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    column-gap: 2px;
 }
 
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) > div,
@@ -46,18 +74,57 @@ body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-copy],
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-download],
 body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) [usy-bookmark] {
-    flex-basis: auto !important;
+    flex: 0 1 auto !important;
+    min-width: 0;
 }
 
-body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill,
-body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-button {
-    padding-inline: 4px !important;
-    min-width: 28px;
+@container (max-width: 400px) {
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-button {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill {
+        padding-inline: 4px !important;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-9,
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-10 {
+        width: 28px !important;
+        padding-inline: 0 !important;
+    }
+
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill .ps-1 {
+        padding-inline-start: 2px !important;
+    }
+
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-animated-count-visual {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 }
 
-body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-9,
-body:not(:has(#react-root)) [role="dialog"] article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-10 {
-    width: 28px !important;
+@container (max-width: 310px) {
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill {
+        padding-inline: 2px !important;
+    }
+
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-9,
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill.w-10 {
+        width: 24px !important;
+    }
+
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-engagement-pill > :first-child {
+        width: 16px !important;
+        height: 16px !important;
+    }
+
+    body:not(:has(#react-root)) article [role="group"]:has([usy-copy], [usy-download]) .x-animated-count-visual {
+        font-size: 12px !important;
+    }
 }
 
 .usy-xweb-media-btn {
