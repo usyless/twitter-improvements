@@ -241,6 +241,57 @@
             },
 
             /** @param {HTMLElement} article */
+            copyBookmarkButton: (article) => {
+                try {
+                    if (!XwebTweet.isFocused(article)) {
+                        article.setAttribute('usy-bookmarked', '');
+                        return;
+                    }
+                    const altAnchor = XwebTweet.secondaryAnchor(article);
+                    if (!altAnchor) return;
+
+                    const modal = altAnchor.closest('[role="dialog"][data-slot="xds-modal-surface"]');
+                    const modalFocused = modal?.querySelector('[data-navigation-stop][tabindex="-1"] > article');
+                    if (modalFocused && modalFocused !== article) {
+                        article.setAttribute('usy-bookmarked', '');
+                        return;
+                    }
+
+                    const bar = XwebTweet.actionBar(article);
+                    const bk = bar?.querySelector('[data-engagement-action="bookmark"], [data-engagement-action="removeBookmark"]');
+                    if (!bk) return;
+
+                    article.setAttribute('usy-bookmarked', '');
+                    for (const old of altAnchor.parentElement.querySelectorAll('[usy-bookmark]')) old.remove();
+
+                    const bkBtn = bk.matches('button') ? bk : bk.querySelector('button');
+                    if (!bkBtn) {
+                        article.removeAttribute('usy-bookmarked');
+                        return;
+                    }
+
+                    const refreshBookmark = () => {
+                        setTimeout(() => {
+                            if (!article.isConnected) return;
+                            article.removeAttribute('usy-bookmarked');
+                            XwebTweet.copyBookmarkButton(article);
+                        }, 150);
+                    };
+
+                    bkBtn.addEventListener('click', refreshBookmark, { once: true });
+
+                    const btn = createBarButton(bk, null, () => {
+                        bkBtn.click();
+                    }, 'usy-bookmark');
+                    altAnchor.before(btn);
+                    logInfo('[xweb] Finished copying bookmark button onto:', article);
+                } catch (e) {
+                    logError('[xweb] Error during copyBookmarkButton:', e);
+                    article.removeAttribute('usy-bookmarked');
+                }
+            },
+
+            /** @param {HTMLElement} article */
             addVXButton: (article) => {
                 logInfo('[xweb] Adding vx button onto:', article);
                 try {
@@ -503,6 +554,7 @@
         const callbackMappings = {
             vx_button: [['article:not([usy])', XwebTweet.addVXButton]],
             inline_download_button: [['article:not([usy-download])', XwebTweet.addDownloadButton]],
+            bookmark_on_photo_page: [['article:not([usy-bookmarked])', XwebTweet.copyBookmarkButton]],
             media_download_button: [
                 [`img[src^="https://pbs.twimg.com/media/"]:not([usy-media]),
                   img[src^="https://pbs.twimg.com/card_img/"]:not([usy-media])`, XwebImage.addImageButton],
