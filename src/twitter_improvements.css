@@ -14,11 +14,11 @@
     z-index: 20;
 }
 
-.usy-xweb-media-btn button:hover svg {
+.usy-xweb-media-btn:not(.usyMarked):hover button svg {
     color: #1d9bf0;
 }
 
-.usy-xweb-media-btn button:hover::before {
+.usy-xweb-media-btn:hover button::before {
     opacity: 0.3;
 }
 
