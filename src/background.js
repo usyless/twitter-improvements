@@ -1023,7 +1023,7 @@ function saveImage(url, sourceURL) {
 /** @param {string} previousVersion */
 async function migrateSettings(previousVersion) {
     const migrations = [
-        ['1.10.1', async () => {
+        ['1.11.0', async () => {
             if (isAndroid) return;
             /** @type {Settings} */
             const s = await extension.storage.local.get('download_preferences');
