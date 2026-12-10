@@ -398,9 +398,9 @@
                 if (m) return { tweetId: m[2], index: Number(m[3]) };
             }
 
-            // 2. Media viewer dialog
+            // 2. Media viewer dialog (only for the enlarged media itself, not sidebar articles)
             const modal = mediaEl.closest('[role="dialog"][data-slot="xds-modal-surface"]');
-            if (modal) {
+            if (modal && !mediaEl.closest('article')) {
                 const m = window.location.pathname.match(MEDIA_URL_RE);
                 if (m) {
                     const tweetId = m[2];
