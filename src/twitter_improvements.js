@@ -707,8 +707,11 @@
                     const [id, index] = id_specific.split('-');
                     MediaCache.get(id).then(/** @param {MediaItem[]} media*/(media) => {
                         let hoverTimeout;
+                        let hoverActive = false;
                         const selected_media = media[(+index) - 1];
                         button.addEventListener('pointerenter', () => {
+                            if (hoverActive) return;
+                            hoverActive = true;
                             clearTimeout(hoverTimeout);
                             if (timeout === 0) {
                                 Image.showThumbnail(button, selected_media);
@@ -718,7 +721,10 @@
                                     button, selected_media);
                             }
                         });
-                        const clearTimer = () => clearTimeout(hoverTimeout);
+                        const clearTimer = () => {
+                            hoverActive = false;
+                            clearTimeout(hoverTimeout);
+                        };
                         // clear timer on click or mouse exit
                         button.addEventListener('pointerleave', clearTimer);
                         button.addEventListener('click', clearTimer, {capture: true});
