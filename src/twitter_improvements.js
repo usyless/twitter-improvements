@@ -1847,6 +1847,10 @@
 
             const getCallback = () => {
                 const update = () => {
+                    if (!extension.runtime?.id) {
+                        Observer.disable();
+                        return;
+                    }
                     const isXweb = Boolean(globalThis.TI_isXweb?.());
                     const nextMode = isXweb ? 'xweb' : (document.getElementById('react-root') ? 'rweb' : null);
                     if (!nextMode) return;

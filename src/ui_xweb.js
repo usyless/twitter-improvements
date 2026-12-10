@@ -365,9 +365,9 @@
                         if (media.length > 1) {
                             void core.Tweet.downloadUpdateMarked(media, buttons);
                         } else if (GlobalSettings.download_preferences.download_history_enabled) {
-                            GlobalBackground.download_history_has(id_specific).then((saved) => {
+                            Promise.resolve().then(() => GlobalBackground.download_history_has(id_specific)).then((saved) => {
                                 if (saved === true) for (const b of buttons) Button.mark(b);
-                            });
+                            }).catch(() => {});
                         }
                     }).catch(() => {
                         // Tweet has no media or Relay didn't have it yet; retry if media elements exist
@@ -510,12 +510,13 @@
                                 return;
                             }
                         }
-                        GlobalBackground.download_history_has(saveId).then((saved) => {
+                        Promise.resolve().then(() => GlobalBackground.download_history_has(saveId)).then((saved) => {
                             if (saved === true) Button.mark(button);
-                        });
+                        }).catch(() => {});
                     }
                     SharedImage.addThumbnailSupport(button);
                 }).catch((e) => {
+                    if (!extension.runtime?.id) return;
                     logError('[xweb] Error during addImageButton:', e);
                     image.removeAttribute('usy-media');
                     button?.remove();
@@ -555,10 +556,10 @@
                     const markButton = (btn) => {
                         btn.setAttribute('ti-id', saveId);
                         if (GlobalSettings.download_preferences.download_history_enabled) {
-                            GlobalBackground.download_history_has(saveId).then((saved) => {
+                            Promise.resolve().then(() => GlobalBackground.download_history_has(saveId)).then((saved) => {
                                 if (saved === true) Button.mark(btn);
                                 else Button.unmark(btn);
-                            });
+                            }).catch(() => {});
                         }
                     };
 
@@ -592,6 +593,7 @@
                     const observerSettings = { childList: true, subtree: true };
                     const observer = new MutationObserver(() => {
                         observer.disconnect();
+                        if (!extension.runtime?.id) return;
                         injectInlineButton();
                         if (video.isConnected) observer.observe(player, observerSettings);
                     });
@@ -600,12 +602,13 @@
                     observer.observe(player, observerSettings);
 
                     const interval = setInterval(() => {
-                        if (!video.isConnected) {
+                        if (!video.isConnected || !extension.runtime?.id) {
                             observer.disconnect();
                             clearInterval(interval);
                         }
                     }, 1000);
                 }).catch((e) => {
+                    if (!extension.runtime?.id) return;
                     logError('[xweb] Error during addVideoButton:', e);
                     video.removeAttribute('usy-media');
                     button?.remove();
