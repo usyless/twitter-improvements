@@ -164,7 +164,12 @@
         ],
 
         more_media_icon_visible: {
-            s: ['a[href$="/photo/1"] > div + svg', 'a[href$="/video/1"] > div + svg'],
+            s: [
+                'a[href$="/photo/1"] > div + svg',
+                'a[href$="/video/1"] > div + svg',
+                `${XWEB} a[href$="/photo/1"] svg[data-icon="icon-layers-fill"]`,
+                `${XWEB} a[href$="/video/1"] svg[data-icon="icon-layers-fill"]`
+            ],
             st: '{box-shadow:0 0 5px rgba(0,0,0,0.6)!important;background-color:rgba(0,0,0,0.3)!important;border-radius:4px!important;}'
         }
     };
