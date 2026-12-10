@@ -452,6 +452,153 @@ body {
             cursor: grab;
             touch-action: none;
         }
+
+        .tweetPreview {
+            width: 100%;
+            max-width: 560px;
+            background-color: var(--background-dark);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 12px 14px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tweetPreviewTop {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .tweetPreviewLine {
+            height: 8px;
+            width: 85%;
+            border-radius: 4px;
+            background-color: rgba(255, 255, 255, 0.08);
+
+            &.short {
+                width: 48%;
+            }
+        }
+
+        .quickPicks.tweetPreviewBar {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 2px;
+            width: 100%;
+            overflow: hidden;
+
+            button.tweetPreviewBtn {
+                background-color: transparent;
+                padding: 5px;
+            }
+
+            button.tweetPreviewBtn.hasCount {
+                flex: 1 1 0;
+                justify-content: flex-start;
+                padding: 5px 8px 5px 4px;
+            }
+
+            button.tweetPreviewBtn.iconOnly {
+                flex: 0 0 auto;
+                padding: 4px;
+            }
+        }
+    }
+}
+
+.tweetPreviewBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: fit-content;
+    min-width: 0;
+    padding: 5px;
+    border-radius: 9999px;
+    background-color: transparent;
+    color: rgb(113, 118, 123);
+    font-size: 13px;
+    line-height: 1;
+
+    &.hasCount {
+        justify-content: flex-start;
+        padding: 5px 8px 5px 4px;
+    }
+
+    &.iconOnly {
+        padding: 4px;
+    }
+
+    &.isDisabled {
+        display: none;
+    }
+
+    &.isHidden {
+        opacity: 0.3;
+        filter: grayscale(1);
+    }
+
+    svg {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
+        display: block;
+        flex-shrink: 0;
+    }
+
+    .tweetPreviewCount {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    @media (hover: hover) {
+        &:hover {
+            color: var(--btn-hover, var(--accent));
+            background-color: color-mix(in srgb, var(--btn-hover, var(--accent)) 14%, transparent);
+        }
+    }
+
+    &:active, &.draggingClone {
+        color: var(--btn-hover, var(--accent));
+        background-color: color-mix(in srgb, var(--btn-hover, var(--accent)) 22%, transparent);
+        cursor: grabbing;
+    }
+}
+
+@media (max-width: 540px) {
+    #settings #settings-panes {
+        .tweetPreview {
+            padding: 10px 8px 6px;
+        }
+
+        .quickPicks.tweetPreviewBar {
+            button.tweetPreviewBtn.hasCount {
+                padding: 4px 6px 4px 3px;
+            }
+
+            button.tweetPreviewBtn.iconOnly {
+                padding: 3px;
+            }
+        }
+    }
+
+    .tweetPreviewBtn {
+        gap: 2px;
+
+        svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .tweetPreviewCount {
+            font-size: 11px;
+        }
     }
 }
 
@@ -546,7 +693,9 @@ button {
 }
 
 .draggingClone {
-    position: absolute;
+    position: fixed;
+    z-index: 1000;
+    pointer-events: none;
     transition: 0s;
     touch-action: none;
 }
