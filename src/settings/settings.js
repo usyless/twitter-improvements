@@ -545,6 +545,18 @@
                     }]
                 },
                 {
+                    name: 'default_media_tab_mode',
+                    category: 'listeners',
+                    description: 'Default mode when clicking the Media tab on a user profile',
+                    type: 'choice',
+                    choices: [
+                        {name: 'Default', type: ''},
+                        {name: 'Video', type: 'media'},
+                        {name: 'Image', type: 'media?filter=photo'},
+                        {name: 'Livestreams', type: 'media?filter=live'}
+                    ]
+                },
+                {
                     name: 'more_media_icon_visible',
                     category: 'style',
                     description: 'Make the "more media" icon on the media pages of user profiles stand out more'

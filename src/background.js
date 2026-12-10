@@ -153,6 +153,10 @@ const defaultSettings = {
             default: 'media?filter=photo',
             validate: CONSTRAINTS.VALUES('media', 'media?filter=photo', 'media?filter=live')
         },
+        default_media_tab_mode: {
+            default: '',
+            validate: CONSTRAINTS.VALUES('', 'media', 'media?filter=photo', 'media?filter=live')
+        },
         scroll_to_top_button: {
             default: false,
             validate: CONSTRAINTS.BOOLEAN

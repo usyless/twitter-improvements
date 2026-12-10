@@ -2128,6 +2128,37 @@
                 },
                 options: {capture: true}
             }],
+            default_media_tab_mode: [{
+                event: 'click',
+                target: () => window,
+                /** @param {PointerEvent} e */
+                listener: (e) => {
+                    const mode = GlobalSettings.listeners.default_media_tab_mode;
+                    if (!mode) return;
+                    if (NEW_UI) {
+                        getXwebUI()?.handleMediaTabClick?.(e, mode);
+                        return;
+                    }
+                    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+
+                    const tab = e.target?.closest?.('[role="tablist"] a[role="tab"][href$="/media"]');
+                    if (!tab || tab.getAttribute('aria-selected') === 'true') return;
+
+                    const href = tab.getAttribute('href');
+                    if (!href || Helpers.countChar(href, '/') !== 2) return;
+                    const userBase = href.slice(0, -'/media'.length);
+                    if (!userBase || Helpers.builtInPaths.has(userBase)) return;
+
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+
+                    const targetUrl = `${window.location.origin}${userBase}/${mode}`;
+                    const extraState = window.history.state?.state || {};
+                    ChatHelpers.spaNavigate(targetUrl, extraState);
+                },
+                options: {capture: true}
+            }],
             scroll_to_top_button: (() => {
                 let previousScrollY = window.scrollY;
                 let ticking = false;

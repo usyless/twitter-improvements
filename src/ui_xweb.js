@@ -683,11 +683,59 @@
             ]]
         };
 
+        let pendingMediaNavId = 0;
+
+        /**
+         * Handle clicks on the profile Media tab in xweb to apply the configured default filter mode.
+         * @param {PointerEvent} e
+         * @param {string} mode
+         */
+        const handleMediaTabClick = (e, mode) => {
+            if (!mode || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            const clickedTab = e.target?.closest?.('[role="tablist"] [role="tab"]');
+            if (!clickedTab) return;
+
+            const navId = ++pendingMediaNavId;
+            if (!clickedTab.matches('button[role="tab"][aria-haspopup="menu"]')) return;
+            if (clickedTab.getAttribute('aria-selected') === 'true') return;
+
+            const tablist = clickedTab.closest('[role="tablist"]');
+            const withRepliesTab = tablist?.querySelector('a[role="tab"][href$="/with_replies"]');
+            if (!withRepliesTab) return;
+            if (!(withRepliesTab.compareDocumentPosition(clickedTab) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+
+            const repliesHref = withRepliesTab.getAttribute('href');
+            if (!repliesHref || Helpers.countChar(repliesHref, '/') !== 2) return;
+            const userBase = repliesHref.slice(0, -'/with_replies'.length);
+            if (!userBase || Helpers.builtInPaths.has(userBase)) return;
+
+            const expectedPath = `${userBase}/media`.toLowerCase();
+            const targetUrl = `${window.location.origin}${userBase}/${mode}`;
+            const startTime = performance.now();
+
+            const applyFilterWhenReady = () => {
+                if (navId !== pendingMediaNavId) return;
+                if (window.location.pathname.toLowerCase() === expectedPath) {
+                    if (window.location.href !== targetUrl) {
+                        window.history.replaceState(window.history.state, '', targetUrl);
+                        window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+                    }
+                    return;
+                }
+                if (performance.now() - startTime < 2000) {
+                    setTimeout(applyFilterWhenReady, 15);
+                }
+            };
+
+            setTimeout(applyFilterWhenReady, 15);
+        };
+
         return {
             isXweb,
             getRoot: () => document.body,
             Tweet: XwebTweet,
             Image: XwebImage,
+            handleMediaTabClick,
             callbackMappings
         };
     };
