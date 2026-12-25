@@ -753,11 +753,22 @@ const setupContextMenus = (() => {
         if (info.menuItemId === "save-image") saveImage(info.linkUrl ?? info.pageUrl, info.srcUrl);
     }
 
-    const setContextMenus = () => {
-        if (extension.contextMenus?.onClicked?.hasListener?.(contextMenusListener) === false) {
-            extension.contextMenus?.onClicked?.addListener?.(contextMenusListener);
-        }
+    if (extension.contextMenus?.onClicked?.hasListener?.(contextMenusListener) === false) {
+        extension.contextMenus?.onClicked?.addListener?.(contextMenusListener);
+    }
 
+    const removeAllContextMenus = () => {
+        if (!extension.contextMenus?.removeAll) return Promise.resolve();
+        if (globalThis.chromeMode) {
+            return new Promise((resolve) => extension.contextMenus.removeAll(() => {
+                void extension.runtime?.lastError;
+                resolve();
+            }));
+        }
+        return Promise.resolve(extension.contextMenus.removeAll()).catch(() => {});
+    };
+
+    const setContextMenus = () => {
         try {
             extension.contextMenus?.create?.(
                 {
@@ -766,6 +777,9 @@ const setupContextMenus = (() => {
                     contexts: ["image", "link"],
                     documentUrlPatterns: ['https://x.com/*'],
                     targetUrlPatterns: ['https://pbs.twimg.com/*']
+                },
+                () => {
+                    void extension.runtime?.lastError;
                 }
             );
         } catch {} // already added
@@ -774,14 +788,19 @@ const setupContextMenus = (() => {
     // do initial setup incase of delays
     setContextMenus();
 
-    return () => Settings.getSettings().then(() => {
-        if (Settings.contextmenu.save_image) {
-            setContextMenus();
-        } else {
-            // this is fine for now as theres just one
-            void extension.contextMenus?.removeAll?.();
-        }
-    });
+    let menuQueue = Promise.resolve();
+    return () => {
+        menuQueue = menuQueue.then(async () => {
+            await Settings.getSettings();
+            if (Settings.contextmenu.save_image) {
+                setContextMenus();
+            } else {
+                // this is fine for now as theres just one
+                await removeAllContextMenus();
+            }
+        }).catch(() => {});
+        return menuQueue;
+    };
 })();
 void setupContextMenus();
 
