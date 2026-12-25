@@ -2,7 +2,7 @@
     globalThis.chromeMode = false;
     // set browser to chrome if not in firefox
     /** @type {typeof browser} */
-    globalThis.extension = (Number((browser || chrome).runtime.getManifest().manifest_version) === 2) ? browser : (() => {
+    globalThis.extension = (Number((globalThis.browser || chrome).runtime.getManifest().manifest_version) === 2) ? globalThis.browser : (() => {
         globalThis.chromeMode = true;
         return chrome;
     })();
