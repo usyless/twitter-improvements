@@ -1087,6 +1087,19 @@ function saveImage(url, sourceURL) {
 /** @param {string} previousVersion */
 async function migrateSettings(previousVersion) {
     const migrations = [
+        ['1.11.3', async () => {
+            /** @type {Settings} */
+            const s = await extension.storage.local.get('style');
+            const positions = s?.style?.tweet_button_positions;
+            if (typeof positions !== 'string' || positions.includes('{grok}')) return;
+
+            if (positions.includes('{bookmark}')) {
+                s.style.tweet_button_positions = positions.replace('{bookmark}', '{grok}{bookmark}');
+            } else {
+                s.style.tweet_button_positions = `${positions}{grok}`;
+            }
+            return extension.storage.local.set(s);
+        }],
         ['1.11.0', async () => {
             if (isAndroid) return;
             /** @type {Settings} */
