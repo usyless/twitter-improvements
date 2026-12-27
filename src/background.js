@@ -416,9 +416,9 @@ const defaultSettings = {
         },
 
         tweet_button_positions: {
-            default: '{replies}{retweets}{likes}{views}{bookmark}{share}{download}{copy}',
+            default: '{replies}{retweets}{likes}{views}{grok}{bookmark}{share}{download}{copy}',
             validate: CONSTRAINTS.ALL_OF(CONSTRAINTS.STRING, CONSTRAINTS.MUST_ONLY_INCLUDE(
-                '{replies}', '{retweets}', '{likes}', '{views}', '{bookmark}', '{share}', '{download}', '{copy}'
+                '{replies}', '{retweets}', '{likes}', '{views}', '{grok}', '{bookmark}', '{share}', '{download}', '{copy}'
             ))
         },
         more_media_icon_visible: {

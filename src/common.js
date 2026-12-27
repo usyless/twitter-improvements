@@ -41,6 +41,10 @@
             '#react-root div:has(> button[data-testid="like"])',
             '#react-root div:has(> button[data-testid="unlike"])'
         ],
+        grok: [
+            `${XWEB} [role="group"] button:has([data-icon="icon-logo-grok"])`, // new ui
+            '#react-root [role="group"] > div:has(> div > button[aria-label="Grok actions"])'
+        ],
         bookmark: [
             `${XWEB} [data-engagement-action="bookmark"]`, // new ui
             `${XWEB} [data-engagement-action="bookmark"] > button`, // new ui (span.contents makes button the flex item)

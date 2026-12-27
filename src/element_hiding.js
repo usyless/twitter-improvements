@@ -35,6 +35,7 @@
             'a[href^="/i/grok-redirect"]',
             // old UI
             '#react-root button[aria-label="Grok actions"]',
+            '#react-root [role="group"] > div:has(> div > button[aria-label="Grok actions"])',
             '#react-root div:has(> div[data-testid^="followups_"] + nav > div > div[data-testid="ScrollSnap-SwipeableList"])',
             '#react-root button[aria-label="Enhance your post with Grok"]',
             '#react-root button[aria-label="Profile Summary"]',
@@ -197,6 +198,11 @@
         // Apply button ordering if exists
         const result = enabled.tweet_button_positions.match(/{([^}]+)}/g)?.map(match => match.replace(/[{}]/g, '')) ?? [];
         if (result.length > 0) {
+            if (!result.includes('grok')) {
+                const bookmarkIdx = result.indexOf('bookmark');
+                if (bookmarkIdx !== -1) result.splice(bookmarkIdx, 0, 'grok');
+                else result.push('grok');
+            }
             // In xweb, engagement buttons (e.g. bookmark / share on timeline tweets) can be nested inside arbitrary wrapper elements;
             // display: contents flattens any wrapper between [role="group"] and [data-engagement-action] so CSS `order` applies to every button.
             style += `${XWEB} [role="group"]:has([data-engagement-action]) :not([data-engagement-action]):not([usy-copy]):not([usy-download]):has([data-engagement-action]){display:contents!important;}`;

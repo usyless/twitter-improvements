@@ -950,7 +950,7 @@
                     type: 'quickPick',
                     quickPicks: [
                         ['replies', 'Reply'], ['retweets', 'Retweet'], ['likes', 'Likes'], ['views', 'Views'],
-                        ['bookmark', 'Bookmark'], ['share', 'Share'], ['download', 'Download'], ['copy', 'Copy link']
+                        ['grok', 'Grok'], ['bookmark', 'Bookmark'], ['share', 'Share'], ['download', 'Download'], ['copy', 'Copy link']
                     ],
                     class: ['hidden'],
                     post: (elem) => {
@@ -978,6 +978,11 @@
                                 count: '5.4K',
                                 hoverColor: '#1d9bf0',
                                 isHidden: () => Boolean(GlobalSettings.style?.hide_tweet_view_count),
+                            },
+                            grok: {
+                                path: 'm9.27 15.28 7.98-5.92c.39-.29.95-.18 1.13.27a6.6 6.6 0 0 1-1.4 7.2 6.5 6.5 0 0 1-7.15 1.42L7.1 19.5a9 9 0 0 0 13.95-9.41h.01c-.98-4.25.24-5.95 2.75-9.42L24 .43l-3.3 3.32v-.01zm-1.65 1.44c-2.79-2.68-2.3-6.83.07-9.22a6.6 6.6 0 0 1 7.17-1.43l2.7-1.26a8.95 8.95 0 0 0-11.58.97 9.1 9.1 0 0 0-1.96 9.8c1.02 2.5-.65 4.27-2.34 6.06-.6.63-1.2 1.26-1.68 1.93z',
+                                hoverColor: '#e7e9ea',
+                                isDisabled: () => Boolean(GlobalSettings.style?.hide_grok),
                             },
                             bookmark: {
                                 path: 'M4 4.5C4 3.12 5.119 2 6.5 2h11C18.881 2 20 3.12 20 4.5v18.44l-8-5.71-8 5.71V4.5zM6.5 4c-.276 0-.5.22-.5.5v14.56l6-4.29 6 4.29V4.5c0-.28-.224-.5-.5-.5h-11z',
@@ -1032,6 +1037,11 @@
                             }
                         }
 
+                        const grokHiddenNote = document.createElement('div');
+                        grokHiddenNote.classList.add('tweetPreviewNote');
+                        grokHiddenNote.textContent = 'Grok button is hidden because \'Everything "Grok"\' is enabled in Hidden Elements.';
+                        grokHiddenNote.hidden = true;
+
                         const syncHiddenState = () => {
                             for (const btn of quickPicks.querySelectorAll('button.tweetPreviewBtn')) {
                                 const meta = TWEET_BUTTON_META[btn.dataset.item];
@@ -1041,6 +1051,7 @@
                                 btn.classList.toggle('isHidden', hidden);
                                 btn.title = hidden ? `${btn.dataset.label} (Hidden)` : btn.dataset.label;
                             }
+                            grokHiddenNote.hidden = !Boolean(GlobalSettings.style?.hide_grok);
                         };
 
                         const preview = document.createElement('div');
@@ -1054,10 +1065,16 @@
                         previewTop.append(line1, line2);
                         quickPicks.before(preview);
                         preview.append(previewTop, quickPicks);
+                        preview.after(grokHiddenNote);
 
                         elem.addEventListener('valueLoaded', () => {
                             // Parse into values
                             const result = elem.querySelector('input').value.match(/{([^}]+)}/g)?.map(match => match.replace(/[{}]/g, '')) ?? [];
+                            if (!result.includes('grok')) {
+                                const bookmarkIdx = result.indexOf('bookmark');
+                                if (bookmarkIdx !== -1) result.splice(bookmarkIdx, 0, 'grok');
+                                else result.push('grok');
+                            }
                             for (let i = 0; i < result.length; ++i) {
                                 const item = quickPicks.querySelector(`[data-item="${result[i]}"]`);
                                 if (item) quickPicks.appendChild(item);
