@@ -203,9 +203,11 @@
                 if (bookmarkIdx !== -1) result.splice(bookmarkIdx, 0, 'grok');
                 else result.push('grok');
             }
-            // In xweb, engagement buttons (e.g. bookmark / share on timeline tweets) can be nested inside arbitrary wrapper elements;
-            // display: contents flattens any wrapper between [role="group"] and [data-engagement-action] so CSS `order` applies to every button.
-            style += `${XWEB} [role="group"]:has([data-engagement-action]) :not([data-engagement-action]):not([usy-copy]):not([usy-download]):has([data-engagement-action]){display:contents!important;}`;
+            // In xweb, engagement buttons (e.g. bookmark / share on timeline tweets) can be nested inside arbitrary wrapper elements,
+            // and 0-engagement tweets omit role="group" on the engagement bar; display: contents flattens any wrapper between the bar
+            // and [data-engagement-action] so CSS `order` applies to every button.
+            const XWEB_ACTION_BAR = ':is([role="group"]:has([data-engagement-action]), div:has(> [data-engagement-action="reply"], > [data-engagement-action="like"], > [data-engagement-action="unlike"]))';
+            style += `${XWEB} ${XWEB_ACTION_BAR} :not([data-engagement-action]):not([usy-copy]):not([usy-download]):has([data-engagement-action]){display:contents!important;}`;
             for (let i = 0; i < result.length; ++i) {
                 for (const /** @type {string} */ s of CommonSelectors[result[i]] ?? []) {
                     style += `${s}{order:${i}!important}`;

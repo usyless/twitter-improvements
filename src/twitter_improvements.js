@@ -1917,13 +1917,20 @@
     };
 
     const ChatHelpers = {
+        getDeepActiveElement: () => {
+            let el = document.activeElement;
+            while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+                el = el.shadowRoot.activeElement;
+            }
+            return el;
+        },
         preventAutoFocus: () => {
             let count = 0;
             const MAX = 30;
 
             const blurIfNeeded = ()=> {
-                const el = document.activeElement;
-                if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')) el.blur();
+                const el = ChatHelpers.getDeepActiveElement();
+                if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.isContentEditable)) el.blur();
                 count++;
                 if (count < MAX) requestAnimationFrame(blurIfNeeded);
             }
@@ -1931,8 +1938,8 @@
             requestAnimationFrame(blurIfNeeded);
 
             const handler = (e) => {
-                const t = e.target;
-                if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) t.blur();
+                const t = e.composedPath ? e.composedPath()[0] : e.target;
+                if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) t.blur();
             };
             document.addEventListener('focus', handler, {capture: true});
             setTimeout(() => {
@@ -2334,10 +2341,25 @@
         return { sync, getActiveKeys };
     })();
 
+    const syncMainWorldSettings = () => {
+        const payload = JSON.stringify({
+            remove_tracking_links: Boolean(GlobalSettings.listeners?.remove_tracking_links),
+            dont_open_keyboard_on_dm_return: Boolean(GlobalSettings.listeners?.dont_open_keyboard_on_dm_return)
+        });
+        try { localStorage.setItem('ti_main_settings', payload); } catch {}
+        window.dispatchEvent(new CustomEvent('ti-settings-sync', {
+            detail: payload,
+            bubbles: false,
+            cancelable: false,
+            composed: false
+        }));
+    };
+
     const start = () => {
         Observer.start();
         Listeners.start();
         KeyTracker.sync();
+        syncMainWorldSettings();
     }
 
     Promise.all([
@@ -2350,7 +2372,10 @@
         // update on image pref or download pref change
         else if (Object.hasOwn(changes, 'image_preferences') || Object.hasOwn(changes, 'download_preferences')) Image.resetAll();
 
-        if (Object.hasOwn(changes, 'listeners')) Listeners.start();
+        if (Object.hasOwn(changes, 'listeners')) {
+            Listeners.start();
+            syncMainWorldSettings();
+        }
         if (Object.hasOwn(changes, 'download_preferences')) KeyTracker.sync();
     });
 

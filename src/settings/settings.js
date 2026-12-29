@@ -118,6 +118,11 @@
                     }]
                 },
                 {
+                    name: 'remove_tracking_links',
+                    category: 'listeners',
+                    description: 'Remove tracking parameters (anything from ? onwards) when copying x.com / twitter.com links'
+                },
+                {
                     name: 'vx_append_translation',
                     category: 'vx_preferences',
                     description: 'Embed Translation language',
@@ -565,6 +570,12 @@
                     name: 'dont_open_new_tab_from_chat',
                     category: 'listeners',
                     description: "Don't open a new tab when clicking links within the chat panel"
+                },
+                {
+                    name: 'dont_open_keyboard_on_dm_return',
+                    category: 'listeners',
+                    description: "Do not open keyboard (prevent auto-focusing message box) when returning to a DM",
+                    class: [PLATFORMS.MOBILE_ONLY]
                 },
                 {
                     name: 'fix_click_selection_bug',

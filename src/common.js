@@ -42,7 +42,7 @@
             '#react-root div:has(> button[data-testid="unlike"])'
         ],
         grok: [
-            `${XWEB} [role="group"] button:has([data-icon="icon-logo-grok"])`, // new ui
+            `${XWEB} :is([role="group"], div:has(> [data-engagement-action="reply"], > [data-engagement-action="like"], > [data-engagement-action="unlike"])) button:has([data-icon="icon-logo-grok"])`, // new ui
             '#react-root [role="group"] > div:has(> div > button[aria-label="Grok actions"])'
         ],
         bookmark: [

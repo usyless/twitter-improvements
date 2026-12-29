@@ -538,4 +538,265 @@
         pendingRelayRetries.add(tweetId);
         requestRelayWithRetry(tweetId, 0);
     });
+
+    // Settings synced from content script (twitter_improvements.js)
+    const mainSettings = {
+        remove_tracking_links: true,
+        dont_open_keyboard_on_dm_return: false
+    };
+
+    const applyMainSettings = (raw) => {
+        if (!raw) return;
+        try {
+            const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (typeof parsed?.remove_tracking_links === 'boolean') {
+                mainSettings.remove_tracking_links = parsed.remove_tracking_links;
+            }
+            if (typeof parsed?.dont_open_keyboard_on_dm_return === 'boolean') {
+                mainSettings.dont_open_keyboard_on_dm_return = parsed.dont_open_keyboard_on_dm_return;
+            }
+        } catch {}
+    };
+
+    try {
+        applyMainSettings(localStorage.getItem('ti_main_settings'));
+    } catch {}
+
+    window.addEventListener('ti-settings-sync', (e) => {
+        applyMainSettings(e.detail);
+    });
+
+    const getDeepActiveElement = () => {
+        let el = document.activeElement;
+        while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+            el = el.shadowRoot.activeElement;
+        }
+        return el;
+    };
+
+    // --- Global tracking link removal ---
+    const TWITTER_LINK_RE = /^https?:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com(?:\/[^\s]*)?$/i;
+    const TWITTER_STATUS_LINK_RE = /^https?:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/[^/\s]+\/status\/\d+/i;
+
+    const stripTwitterQuery = (text) => {
+        if (typeof text !== 'string') return text;
+        const trimmed = text.trim();
+        if (!TWITTER_LINK_RE.test(trimmed)) return text;
+        const qIdx = trimmed.indexOf('?');
+        return qIdx === -1 ? text : trimmed.slice(0, qIdx);
+    };
+
+    if (typeof Clipboard !== 'undefined' && typeof Clipboard.prototype.writeText === 'function') {
+        const origWriteText = Clipboard.prototype.writeText;
+        Clipboard.prototype.writeText = function (text) {
+            if (mainSettings.remove_tracking_links && typeof text === 'string') {
+                text = stripTwitterQuery(text);
+            }
+            return origWriteText.call(this, text);
+        };
+    }
+
+    if (typeof Clipboard !== 'undefined' && typeof Clipboard.prototype.write === 'function') {
+        const origWrite = Clipboard.prototype.write;
+        Clipboard.prototype.write = function (items) {
+            if (!mainSettings.remove_tracking_links || !Array.isArray(items) || typeof ClipboardItem === 'undefined') {
+                return origWrite.call(this, items);
+            }
+            const self = this;
+            return Promise.all(items.map(async (item) => {
+                try {
+                    if (!item?.types?.includes('text/plain')) return item;
+                    const blob = await item.getType('text/plain');
+                    const text = await blob.text();
+                    const cleaned = stripTwitterQuery(text);
+                    if (cleaned === text) return item;
+                    const data = {};
+                    for (const type of item.types) {
+                        data[type] = (type === 'text/plain')
+                            ? new Blob([cleaned], { type: 'text/plain' })
+                            : await item.getType(type);
+                    }
+                    return new ClipboardItem(data);
+                } catch {
+                    return item;
+                }
+            })).then((cleanedItems) => origWrite.call(self, cleanedItems));
+        };
+    }
+
+    if (typeof Navigator !== 'undefined' && typeof Navigator.prototype.share === 'function') {
+        const origShare = Navigator.prototype.share;
+        Navigator.prototype.share = function (data) {
+            if (mainSettings.remove_tracking_links && data && typeof data === 'object') {
+                const cloned = { ...data };
+                if (typeof cloned.url === 'string') cloned.url = stripTwitterQuery(cloned.url);
+                if (typeof cloned.text === 'string') cloned.text = stripTwitterQuery(cloned.text);
+                return origShare.call(this, cloned);
+            }
+            return origShare.call(this, data);
+        };
+    }
+
+    if (typeof DataTransfer !== 'undefined' && typeof DataTransfer.prototype.setData === 'function') {
+        const origSetData = DataTransfer.prototype.setData;
+        DataTransfer.prototype.setData = function (format, data) {
+            if (mainSettings.remove_tracking_links &&
+                typeof format === 'string' &&
+                (format.toLowerCase() === 'text/plain' || format.toLowerCase() === 'text') &&
+                typeof data === 'string') {
+                data = stripTwitterQuery(data);
+            }
+            return origSetData.call(this, format, data);
+        };
+    }
+
+    document.addEventListener('copy', (e) => {
+        if (!mainSettings.remove_tracking_links || !e.clipboardData) return;
+        let selected = '';
+        const active = getDeepActiveElement();
+        if (active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT') &&
+            typeof active.selectionStart === 'number' && typeof active.selectionEnd === 'number' &&
+            active.selectionEnd > active.selectionStart) {
+            selected = active.value.slice(active.selectionStart, active.selectionEnd);
+        } else {
+            selected = window.getSelection?.()?.toString() || '';
+        }
+        if (!selected) return;
+        const cleaned = stripTwitterQuery(selected);
+        if (cleaned !== selected) {
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', cleaned);
+        }
+    }, true);
+
+    const cleanAnchorTrackingHref = (e) => {
+        if (!mainSettings.remove_tracking_links) return;
+        const path = e.composedPath ? e.composedPath() : [e.target];
+        for (const node of path) {
+            if (node?.tagName === 'A' && typeof node.href === 'string' && node.href.includes('?') &&
+                TWITTER_STATUS_LINK_RE.test(node.href)) {
+                const cleaned = stripTwitterQuery(node.href);
+                if (cleaned !== node.href) node.href = cleaned;
+                break;
+            }
+        }
+    };
+    window.addEventListener('pointerdown', cleanAnchorTrackingHref, true);
+    window.addEventListener('contextmenu', cleanAnchorTrackingHref, true);
+
+    // --- Prevent opening keyboard (auto-focusing DM composer) on return to DM ---
+    const isDmPath = (pathname = location.pathname) =>
+        pathname.startsWith('/i/chat') || pathname.startsWith('/messages');
+
+    const isTextInputEl = (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        const tag = el.tagName;
+        return tag === 'TEXTAREA' || tag === 'INPUT' || el.isContentEditable || el.getAttribute?.('role') === 'textbox';
+    };
+
+    const isDmComposerEl = (el) => {
+        if (!isTextInputEl(el)) return false;
+        const testid = el.getAttribute?.('data-testid') || '';
+        if (testid === 'dm-composer-textarea' || testid === 'dmComposerTextInput') return true;
+        return isDmPath();
+    };
+
+    let dmFocusSuppressUntil = 0;
+    let lastTrackedPath = location.pathname;
+    let wasPageHidden = false;
+
+    const triggerDmFocusSuppression = () => {
+        if (!mainSettings.dont_open_keyboard_on_dm_return || !isDmPath()) return;
+        dmFocusSuppressUntil = Date.now() + 2000;
+
+        let frames = 0;
+        const blurTick = () => {
+            if (Date.now() >= dmFocusSuppressUntil) return;
+            const active = getDeepActiveElement();
+            if (isDmComposerEl(active)) active.blur();
+            if (++frames < 20) requestAnimationFrame(blurTick);
+        };
+        const immediate = getDeepActiveElement();
+        if (isDmComposerEl(immediate)) immediate.blur();
+        requestAnimationFrame(blurTick);
+    };
+
+    const onPotentialRouteChange = () => {
+        const nextPath = location.pathname;
+        if (nextPath !== lastTrackedPath) {
+            const cameFromNonDm = !isDmPath(lastTrackedPath);
+            lastTrackedPath = nextPath;
+            if (cameFromNonDm && isDmPath(nextPath)) {
+                triggerDmFocusSuppression();
+            }
+        }
+    };
+
+    const origPushState = history.pushState;
+    history.pushState = function (...args) {
+        const res = origPushState.apply(this, args);
+        onPotentialRouteChange();
+        return res;
+    };
+
+    const origReplaceState = history.replaceState;
+    history.replaceState = function (...args) {
+        const res = origReplaceState.apply(this, args);
+        onPotentialRouteChange();
+        return res;
+    };
+
+    window.addEventListener('popstate', () => {
+        const cameFromNonDm = !isDmPath(lastTrackedPath);
+        lastTrackedPath = location.pathname;
+        if (isDmPath() && (cameFromNonDm || mainSettings.dont_open_keyboard_on_dm_return)) {
+            triggerDmFocusSuppression();
+        }
+    }, true);
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            wasPageHidden = true;
+        } else if (wasPageHidden) {
+            wasPageHidden = false;
+            if (isDmPath()) triggerDmFocusSuppression();
+        }
+    }, true);
+
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted && isDmPath()) triggerDmFocusSuppression();
+    }, true);
+
+    const cancelDmSuppressionOnUserTap = (e) => {
+        if (Date.now() >= dmFocusSuppressUntil) return;
+        const path = e.composedPath ? e.composedPath() : [e.target];
+        for (const node of path) {
+            if (isTextInputEl(node)) {
+                dmFocusSuppressUntil = 0;
+                break;
+            }
+        }
+    };
+    window.addEventListener('pointerdown', cancelDmSuppressionOnUserTap, true);
+    window.addEventListener('touchstart', cancelDmSuppressionOnUserTap, true);
+
+    const origFocus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (...args) {
+        if (mainSettings.dont_open_keyboard_on_dm_return &&
+            Date.now() < dmFocusSuppressUntil &&
+            isDmComposerEl(this)) {
+            return;
+        }
+        return origFocus.apply(this, args);
+    };
+
+    const blurOnSuppressedFocus = (e) => {
+        if (!mainSettings.dont_open_keyboard_on_dm_return || Date.now() >= dmFocusSuppressUntil) return;
+        const target = e.composedPath ? e.composedPath()[0] : e.target;
+        if (isDmComposerEl(target)) {
+            target.blur();
+        }
+    };
+    window.addEventListener('focus', blurOnSuppressedFocus, true);
+    window.addEventListener('focusin', blurOnSuppressedFocus, true);
 })();

@@ -135,6 +135,13 @@
                         return /** @type {HTMLElement} */ (group);
                     }
                 }
+                for (const action of article.querySelectorAll('[data-engagement-action="reply"], [data-engagement-action="like"], [data-engagement-action="unlike"]')) {
+                    if (action.closest('article') === article &&
+                        !action.closest('[data-slot="embedded-tweet-frame"]') &&
+                        action.parentElement) {
+                        return /** @type {HTMLElement} */ (action.parentElement);
+                    }
+                }
                 return null;
             },
 
@@ -645,11 +652,13 @@
             if (art) fn(art);
         };
 
+        const XWEB_ACTION_BAR_SEL = ':is([role="group"], div:has(> [data-engagement-action="reply"], > [data-engagement-action="like"], > [data-engagement-action="unlike"]))';
+
         /** @type {Record<string, [string, function(HTMLElement): *, ((url: string) => boolean)?][]>} */
         const callbackMappings = {
             vx_button: [
                 ['article:not([usy])', XwebTweet.addVXButton],
-                ['article[usy] [role="group"]:not(:has([usy-copy]))', (group) => {
+                [`article[usy] ${XWEB_ACTION_BAR_SEL}:not(:has([usy-copy]))`, (group) => {
                     const article = group.closest('article');
                     if (article && XwebTweet.actionBar(article) === group) XwebTweet.addVXButton(article);
                 }],
@@ -659,7 +668,7 @@
             ],
             inline_download_button: [
                 ['article:not([usy-download])', XwebTweet.addDownloadButton],
-                ['article[usy-has-media] [role="group"]:not(:has([usy-download]))', (group) => {
+                [`article[usy-has-media] ${XWEB_ACTION_BAR_SEL}:not(:has([usy-download]))`, (group) => {
                     const article = group.closest('article');
                     if (article && XwebTweet.actionBar(article) === group) XwebTweet.addDownloadButton(article);
                 }],

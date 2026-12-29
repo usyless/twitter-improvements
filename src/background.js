@@ -137,9 +137,17 @@ const defaultSettings = {
             default: true,
             validate: CONSTRAINTS.BOOLEAN
         },
+        remove_tracking_links: {
+            default: true,
+            validate: CONSTRAINTS.BOOLEAN
+        },
         dont_open_new_tab_from_chat: {
             default: false,
             validate: CONSTRAINTS.BOOLEAN
+        },
+        dont_open_keyboard_on_dm_return: {
+            default: false,
+            validate: CONSTRAINTS.ALL_OF(CONSTRAINTS.BOOLEAN, CONSTRAINTS.MOBILE)
         },
         fix_click_selection_bug: {
             default: false,
