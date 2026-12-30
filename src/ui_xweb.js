@@ -688,7 +688,7 @@
                 [`article video:not([usy-media]),
                   [role="dialog"][data-slot="xds-modal-surface"] video:not([usy-media])`, XwebImage.addVideoButton]
             ],
-            replace_tweet_urls: [['a[href^="https://t.co/"]:not([usy-url-replaced])', Extras.replaceURL]],
+            replace_tweet_urls: [['a[href^="https://t.co/"]', Extras.replaceURL]],
             replace_user_urls_with_media: [['a[href^="/"]:not([usy-profile-url-media])', Extras.makeURLMedia]],
             prevent_video_autoscroll: [[
                 'video:not([usy-noscroll])', Extras.preventAutoScroll, (url) => url.includes('/mediaViewer?')

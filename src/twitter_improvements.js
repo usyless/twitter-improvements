@@ -1539,13 +1539,20 @@
         },
 
         /**
-         * @param {HTMLLinkElement} link
+         * @param {HTMLAnchorElement} link
          */
         replaceURL: (link) => {
-            link.setAttribute('usy-url-replaced', '');
-            UrlCache.get(link.href.split('?')[0])
-                .then((r) => link.href = r)
-                .catch((err) => console.warn(`Failed to replace URL for ${link.href}: ${err}`));
+            const tcoUrl = link.href.split('?')[0];
+            if (link.getAttribute('usy-url-replaced') === tcoUrl) return;
+            link.setAttribute('usy-url-replaced', tcoUrl);
+            UrlCache.get(tcoUrl)
+                .then((r) => {
+                    if (link.href.split('?')[0] === tcoUrl) {
+                        link.href = r;
+                        if (!r.startsWith('https://t.co/')) link.removeAttribute('usy-url-replaced');
+                    }
+                })
+                .catch((err) => console.warn(`Failed to replace URL for ${tcoUrl}: ${err}`));
         },
 
         /**
@@ -1809,7 +1816,7 @@
                 [`div[data-testid="videoComponent"]:not([usy-media]), 
                 img[alt="Embedded video"]:not([usy-media])`, Image.addVideoButton]],
             hide_bottom_bar_completely: [['div[data-testid="BottomBar"]', Extras.hideBottomBar]],
-            replace_tweet_urls: [['a[href^="https://t.co/"]:not([usy-url-replaced])', Extras.replaceURL]],
+            replace_tweet_urls: [['a[href^="https://t.co/"]', Extras.replaceURL]],
             replace_user_urls_with_media: [['a[href^="/"]:not([usy-profile-url-media])', Extras.makeURLMedia]],
             default_media_tab_mode: [['[role="tablist"] a[role="tab"][href$="/media"]', Extras.adjustMediaTabURL]],
             prevent_video_autoscroll: [[
